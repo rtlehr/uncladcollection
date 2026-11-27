@@ -9,7 +9,7 @@ class EmailTemplateSeeder extends Seeder
 {
     public function run(): void
     {
-        foreach (config('communications.templates', []) as $key => $definition) {
+        foreach ($this->definitions() as $key => $definition) {
             EmailTemplate::query()->firstOrCreate(
                 ['key' => $key],
                 [
@@ -28,5 +28,10 @@ class EmailTemplateSeeder extends Seeder
                 ],
             );
         }
+    }
+
+    protected function definitions(): array
+    {
+        return config('communications.templates', []);
     }
 }

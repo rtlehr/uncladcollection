@@ -39,6 +39,10 @@ class AdvertisingPipelineDemoSeeder extends Seeder
 
     public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('Demo seeders are restricted to local and testing environments.');
+        }
+
         $this->call(AdPlacementSeeder::class);
 
         $admin = User::query()->where('email', 'admin@uncladcollection.test')->first()

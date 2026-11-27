@@ -11,6 +11,10 @@ class DevelopmentUserSeeder extends Seeder
 {
     public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('Demo seeders are restricted to local and testing environments.');
+        }
+
         $users = [
 
             [

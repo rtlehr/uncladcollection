@@ -23,7 +23,7 @@ class DatabaseSeeder extends Seeder
             EmailTemplateSeeder::class,
             PageHelpSeeder::class,
             PublicPageSeeder::class,
-            DevelopmentUserSeeder::class,
+            ...(app()->environment(['local', 'testing']) ? [DevelopmentUserSeeder::class] : []),
 
             CategorySeeder::class,
             TagSeeder::class,
@@ -36,7 +36,7 @@ class DatabaseSeeder extends Seeder
             AiProviderSeeder::class,
             AiContentStudioSeeder::class,
 
-            AdvertisingPipelineDemoSeeder::class,
+            ...(app()->environment(['local', 'testing']) ? [AdvertisingPipelineDemoSeeder::class] : []),
             AdPlacementSeeder::class,
 
         ]);

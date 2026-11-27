@@ -102,7 +102,7 @@ class SiteSettingSeeder extends Seeder
         }
     }
 
-    private function setting(
+    protected function setting(
         string $group,
         string $key,
         ?string $value,
