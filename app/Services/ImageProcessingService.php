@@ -94,7 +94,7 @@ class ImageProcessingService
         $height = $image->height();
         $width = $image->width();
 
-        $text = 'UNCLADCOLLECTION.COM';
+        $text = strtoupper((string) (parse_url(config('app.url'), PHP_URL_HOST) ?: marketplace_site_name()));
         $fontPath = 'C:\Windows\Fonts\arial.ttf';
 
         // Start large, then shrink until the full text fits inside the image.

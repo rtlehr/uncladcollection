@@ -34,9 +34,10 @@ class PublicSearchSuggestionService
 
         $resolved = app(SearchTermResolver::class)->resolve($normalized);
         $version = app(DiscoveryCacheService::class)->version();
-        $key = "discovery:suggestions:v{$version}:".sha1($normalized);
+        $collectionsEnabled = app(MarketplaceFeatureService::class)->enabled('collections');
+        $key = "discovery:suggestions:v{$version}:".sha1($normalized).':collections:'.(int) $collectionsEnabled;
 
-        return Cache::remember($key, now()->addMinutes((int) config('discovery.suggestions.cache_minutes', 10)), function () use ($normalized, $resolved): array {
+        return Cache::remember($key, now()->addMinutes((int) config('discovery.suggestions.cache_minutes', 10)), function () use ($normalized, $resolved, $collectionsEnabled): array {
             $like = "%{$normalized}%";
             $prefix = "{$normalized}%";
             $correction = $resolved['canonical'] !== $normalized ? [[
@@ -79,7 +80,7 @@ class PublicSearchSuggestionService
                         'type' => 'tag', 'label' => $item->name, 'value' => $item->name,
                         'href' => "/images?tag_id={$item->id}", 'meta' => 'Tag',
                     ]))
-                ->concat(Collection::query()
+                ->concat(! $collectionsEnabled ? [] : Collection::query()
                     ->where('is_active', true)
                     ->whereRaw('LOWER(name) LIKE ?', [$like])
                     ->orderByRaw('CASE WHEN LOWER(name) LIKE ? THEN 0 ELSE 1 END', [$prefix])

@@ -34,6 +34,9 @@ class OpenAiAssetAiProvider implements AssetAiProvider
 
     public function analyze(string $imagePath, array $context = []): array
     {
+        if (! app(\App\Services\MarketplaceFeatureService::class)->enabled('ai_image_analysis')) {
+            throw new RuntimeException('AI functionality is disabled for this installation.');
+        }
         if (! $this->isConfigured()) {
             throw new RuntimeException('The OpenAI provider is not fully configured.');
         }

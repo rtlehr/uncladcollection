@@ -39,3 +39,15 @@ it('refuses demo user and advertising seeders outside development', function ():
     }
     expect(User::count())->toBe(0);
 });
+
+
+it('uses the configured site name in newly seeded email templates', function (): void {
+    config(['app.name' => 'Example Marketplace']);
+    $this->seed(MarketplaceInstallationSeeder::class);
+    $renderer = app(\App\Services\Communications\EmailTemplateRenderer::class);
+    $data = ['customer_name' => 'Example', 'account_url' => 'https://example.test/account'];
+    expect($renderer->render('account.welcome', $data)->subject)->toBe('Welcome to Example Marketplace');
+    SiteSetting::where('group_name', 'general')->where('setting_key', 'site_name')->update(['setting_value' => 'Another Website']);
+    app(\App\Services\SiteSettingService::class)->clearCache();
+    expect($renderer->render('account.welcome', $data)->subject)->toBe('Welcome to Another Website');
+});

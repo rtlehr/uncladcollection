@@ -10,9 +10,9 @@ class SiteSettingSeeder extends Seeder
     public function run(): void
     {
         $settings = [
-            $this->setting('general', 'site_name', 'Unclad Collection', 'text', 'The public name of the website.'),
-            $this->setting('general', 'site_tagline', 'Licensed imagery and thoughtful stories for the nudist community.', 'text', 'Optional tagline displayed with the site name.'),
-            $this->setting('general', 'contact_email', 'info@uncladcollection.com', 'email', 'Primary public contact email address.'),
+            $this->setting('general', 'site_name', (string) config('app.name'), 'text', 'The public name of the website.'),
+            $this->setting('general', 'site_tagline', null, 'text', 'Optional tagline displayed with the site name.'),
+            $this->setting('general', 'contact_email', null, 'email', 'Primary public contact email address.'),
 
             $this->setting('branding', 'active_theme', 'professional', 'text', 'Current active site theme.'),
             $this->setting('branding', 'primary_color', '#1E2A38', 'color', 'Primary brand color.'),
@@ -32,7 +32,7 @@ class SiteSettingSeeder extends Seeder
             $this->setting('branding', 'watermark_position', 'center', 'text', 'Watermark position.'),
             $this->setting('branding', 'watermark_scale', '35', 'integer', 'Watermark width percentage.'),
             $this->setting('branding', 'watermark_margin', '24', 'integer', 'Watermark margin in pixels.'),
-            $this->setting('branding', 'footer_text', '© Unclad Collection. All rights reserved.', 'text', 'Footer copyright text.'),
+            $this->setting('branding', 'footer_text', '© '.config('app.name').'. All rights reserved.', 'text', 'Footer copyright text.'),
 
             $this->setting('community', 'allow_comments', 'true', 'boolean', 'Allow users to comment on posts.', false),
             $this->setting('community', 'require_comment_approval', 'true', 'boolean', 'Require admin approval before comments appear publicly.', false),
@@ -45,12 +45,12 @@ class SiteSettingSeeder extends Seeder
             $this->setting('social', 'pinterest_url', null, 'url', 'Pinterest profile URL.'),
             $this->setting('social', 'x_account_url', null, 'url', 'X account URL.'),
 
-            $this->setting('seo', 'default_meta_title', 'Unclad Collection', 'text', 'Default page title for SEO.'),
-            $this->setting('seo', 'default_meta_description', 'Natural, respectful stock imagery and thoughtful writing for the nudist community.', 'textarea', 'Default meta description for SEO.'),
+            $this->setting('seo', 'default_meta_title', (string) config('app.name'), 'text', 'Default page title for SEO.'),
+            $this->setting('seo', 'default_meta_description', null, 'textarea', 'Default meta description for SEO.'),
 
-            $this->setting('homepage', 'hero_eyebrow', 'Authentic imagery. Thoughtful stories.', 'text', 'Small heading displayed above the homepage title.'),
-            $this->setting('homepage', 'hero_title', 'A more natural way to represent nudist life.', 'text', 'Main homepage headline.'),
-            $this->setting('homepage', 'hero_description', 'Discover respectful, community-centered photography and writing created for resorts, clubs, publishers, advocates, and people who value authentic representation.', 'textarea', 'Supporting homepage hero copy.'),
+            $this->setting('homepage', 'hero_eyebrow', 'Welcome', 'text', 'Small heading displayed above the homepage title.'),
+            $this->setting('homepage', 'hero_title', (string) config('app.name'), 'text', 'Main homepage headline.'),
+            $this->setting('homepage', 'hero_description', 'Explore our website.', 'textarea', 'Supporting homepage hero copy.'),
             $this->setting('homepage', 'hero_image_id', null, 'integer', 'Optional image ID used in the homepage hero.'),
             $this->setting('homepage', 'hero_primary_button_label', 'Browse Images', 'text', 'Primary hero button label.'),
             $this->setting('homepage', 'hero_primary_button_url', '/images', 'text', 'Primary hero button URL.'),
@@ -58,29 +58,29 @@ class SiteSettingSeeder extends Seeder
             $this->setting('homepage', 'hero_secondary_button_url', '/blog', 'text', 'Secondary hero button URL.'),
 
             $this->setting('homepage', 'show_statistics', 'true', 'boolean', 'Show homepage library statistics.'),
-            $this->setting('homepage', 'statistics_heading', 'Built for authentic representation', 'text', 'Heading above homepage statistics.'),
+            $this->setting('homepage', 'statistics_heading', 'Marketplace at a glance', 'text', 'Heading above homepage statistics.'),
 
             $this->setting('homepage', 'show_featured_collections', 'true', 'boolean', 'Show featured collections on the homepage.'),
             $this->setting('homepage', 'collections_eyebrow', 'Curated collections', 'text', 'Small heading above featured collections.'),
-            $this->setting('homepage', 'collections_title', 'Explore imagery with purpose', 'text', 'Featured collections section title.'),
+            $this->setting('homepage', 'collections_title', 'Explore our collections', 'text', 'Featured collections section title.'),
             $this->setting('homepage', 'collections_description', 'Browse carefully organized collections created for editorial, educational, community, and marketing use.', 'textarea', 'Featured collections section description.'),
             $this->setting('homepage', 'featured_collection_ids', '[]', 'json', 'Optional JSON array of collection IDs shown on the homepage.'),
 
             $this->setting('homepage', 'show_featured_images', 'true', 'boolean', 'Show featured images on the homepage.'),
             $this->setting('homepage', 'images_eyebrow', 'Image library', 'text', 'Small heading above featured images.'),
-            $this->setting('homepage', 'images_title', 'Photography that feels honest', 'text', 'Featured images section title.'),
-            $this->setting('homepage', 'images_description', 'Discover natural, respectful imagery suited for publications, campaigns, resorts, organizations, and personal projects.', 'textarea', 'Featured images section description.'),
+            $this->setting('homepage', 'images_title', 'Explore our image library', 'text', 'Featured images section title.'),
+            $this->setting('homepage', 'images_description', 'Discover our imagery.', 'textarea', 'Featured images section description.'),
             $this->setting('homepage', 'featured_image_ids', '[]', 'json', 'Optional JSON array of image IDs shown on the homepage.'),
 
             $this->setting('homepage', 'show_latest_articles', 'true', 'boolean', 'Show latest blog articles on the homepage.'),
             $this->setting('homepage', 'articles_eyebrow', 'Ideas and experiences', 'text', 'Small heading above latest articles.'),
             $this->setting('homepage', 'articles_title', 'Stories from the community', 'text', 'Latest articles section title.'),
-            $this->setting('homepage', 'articles_description', 'Read practical guidance, personal experiences, advocacy, and thoughtful perspectives on nudist life.', 'textarea', 'Latest articles section description.'),
+            $this->setting('homepage', 'articles_description', 'Read our latest articles.', 'textarea', 'Latest articles section description.'),
 
-            $this->setting('homepage', 'why_title', 'Made for a community that deserves better representation', 'text', 'Why Unclad Collection section title.'),
-            $this->setting('homepage', 'why_description', 'Generic stock libraries rarely understand the difference between nudism and sexualized imagery. Unclad Collection is designed around authenticity, respect, normalcy, and community.', 'textarea', 'Why Unclad Collection section description.'),
+            $this->setting('homepage', 'why_title', 'About our marketplace', 'text', 'About the marketplace section title.'),
+            $this->setting('homepage', 'why_description', 'Discover what we have to offer.', 'textarea', 'About the marketplace section description.'),
 
-            $this->setting('homepage', 'cta_title', 'Find the right image. Tell a better story.', 'text', 'Homepage call-to-action title.'),
+            $this->setting('homepage', 'cta_title', 'Explore the marketplace', 'text', 'Homepage call-to-action title.'),
             $this->setting('homepage', 'cta_description', 'Create an account to save favorites, purchase licensed downloads, and stay connected with new photography and articles.', 'textarea', 'Homepage call-to-action description.'),
             $this->setting('homepage', 'cta_button_label', 'Create an Account', 'text', 'Homepage call-to-action button label.'),
         ];

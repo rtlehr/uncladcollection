@@ -7,6 +7,10 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
+import { useSiteSettings as useBrandIdentity } from '@/composables/useSiteSettings';
+const brandIdentity = useBrandIdentity();
 import { Link } from '@inertiajs/vue3';
 import {
     Clock3,
@@ -350,7 +354,7 @@ return;
                 const safeAssetTitle = escapeHtml(asset.title);
                 const safeDescription = escapeHtml(description);
                 const safePhotographer = escapeHtml(
-                    asset.photographer || 'Unclad Collection',
+                    asset.photographer || brandIdentity.siteName,
                 );
                 const safeType = escapeHtml(asset.asset_type_label);
 
@@ -471,7 +475,7 @@ watch(
         :canonical-path="`/blog/${blogPost.slug}`"
         type="article"
         :published-time="blogPost.published_at"
-        :author-name="blogPost.author?.name ?? 'Unclad Collection'"
+        :author-name="blogPost.author?.name ?? brandIdentity.siteName"
 />
 
 
@@ -479,7 +483,7 @@ watch(
 
         :breadcrumbs="[
             { name: 'Home', url: '/' },
-            { name: 'Stories', url: '/blog' },
+            { name: term('blog_name'), url: '/blog' },
             { name: blogPost.title, url: `/blog/${blogPost.slug}` },
         ]"
 
@@ -496,7 +500,7 @@ watch(
                     href="/blog"
                     class="text-sm font-medium text-stone-500 transition hover:text-[var(--brand-accent)]"
                 >
-                    ← Back to Stories
+                    ← Back to {{ term('blog_name') }}
                 </Link>
 
                 <ArticleShareActions :title="blogPost.title" />
@@ -532,7 +536,7 @@ watch(
 
                 <div class="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-stone-500 dark:text-stone-400">
                     <span class="font-medium text-stone-800 dark:text-stone-200">
-                        {{ blogPost.author?.name ?? 'Unclad Collection' }}
+                        {{ blogPost.author?.name ?? brandIdentity.siteName }}
                     </span>
 
                     <span>
@@ -683,7 +687,7 @@ watch(
                     </p>
 
                     <h2 class="mt-3 text-3xl font-semibold tracking-tight">
-                        More by {{ blogPost.author?.name ?? 'Unclad Collection' }}
+                        More by {{ blogPost.author?.name ?? brandIdentity.siteName }}
                     </h2>
                 </div>
 

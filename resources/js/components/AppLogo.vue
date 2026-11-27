@@ -5,7 +5,7 @@ import type { SharedData } from '@/types';
 
 const page = usePage<SharedData>();
 
-const siteName = page.props.site?.name ?? 'Unclad Collection';
+const siteName = page.props.site?.name ?? 'Marketplace Platform';
 </script>
 
 <template>

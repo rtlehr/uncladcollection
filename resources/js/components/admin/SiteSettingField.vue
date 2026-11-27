@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import FormField from '@/Components/Forms/FormField.vue';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 
 
@@ -55,6 +54,10 @@ function settingLabel(settingKey: string): string {
         .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
+const booleanEnabled = computed(() =>
+    ['true', '1', 'yes', 'on'].includes(String(props.modelValue).trim().toLowerCase()),
+);
+
 function updateBoolean(value: boolean) {
     emit('update:modelValue', value ? 'true' : 'false');
 }
@@ -89,7 +92,7 @@ function updateValue(value: string | number) {
         >
             <div>
                 <div class="text-sm font-medium">
-                    Enabled
+                    {{ booleanEnabled ? 'Enabled' : 'Disabled' }}
                 </div>
 
                 <p class="mt-1 text-xs text-muted-foreground">
@@ -97,11 +100,21 @@ function updateValue(value: string | number) {
                 </p>
             </div>
 
-            <Checkbox
+            <button
                 :id="`setting-${setting.id}`"
-                :checked="modelValue === 'true'"
-                @update:checked="updateBoolean(Boolean($event))"
-            />
+                type="button"
+                role="switch"
+                :aria-label="settingLabel(setting.setting_key)"
+                :aria-checked="booleanEnabled"
+                class="relative h-7 w-12 shrink-0 rounded-full border transition focus-visible:outline-2 focus-visible:outline-offset-2"
+                :class="booleanEnabled ? 'bg-primary' : 'bg-muted'"
+                @click="updateBoolean(!booleanEnabled)"
+            >
+                <span
+                    class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all"
+                    :class="booleanEnabled ? 'left-6' : 'left-0.5'"
+                />
+            </button>
         </div>
 
         <textarea

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
 import { BadgeCheck, FileStack, ShieldCheck, Sparkles } from '@lucide/vue';
 
 import GallerySearchBar from '@/components/Gallery/GallerySearchBar.vue';
@@ -31,21 +33,22 @@ function formatNumber(value: number): string {
             <div class="max-w-5xl">
                 <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.17em] text-white/85 backdrop-blur">
                     <Sparkles class="h-3.5 w-3.5 text-[var(--brand-accent)]" />
-                    Digital asset marketplace
+                    {{ term('marketplace_name') }}
                 </div>
 
                 <h1 class="mt-6 max-w-4xl text-4xl font-semibold leading-[1.03] tracking-[-0.045em] sm:text-6xl lg:text-7xl">
-                    Authentic media for thoughtful creative work
+                    Explore {{ term('item_plural') }}
                 </h1>
 
                 <p class="mt-6 max-w-2xl text-base leading-8 text-white/72 sm:text-lg">
-                    Discover licensed photography, video, vector artwork, and downloadable creative packages built around genuine naturist living.
+                    Discover what our {{ term('marketplace_name') }} has to offer.
                 </p>
             </div>
 
             <div class="mt-9 max-w-4xl">
                 <GallerySearchBar
                     v-model="search"
+                    :placeholder="`Search ${term('item_plural').toLowerCase()}...`"
                     :suggestions="suggestions"
                     @search="emit('search')"
                     @suggestion="emit('suggestion', $event)"
@@ -54,7 +57,7 @@ function formatNumber(value: number): string {
 
             <div class="mt-7 flex flex-col gap-4 text-sm text-white/68 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7">
                 <span class="font-semibold text-white">
-                    {{ formatNumber(total) }} marketplace assets
+                    {{ formatNumber(total) }} {{ term('item_plural').toLowerCase() }}
                 </span>
 
                 <span class="inline-flex items-center gap-2">

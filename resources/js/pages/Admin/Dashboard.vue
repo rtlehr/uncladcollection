@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+
 import { Head, Link } from '@inertiajs/vue3';
 import {
     BadgeDollarSign,
@@ -29,6 +31,8 @@ import type {
     AdminDashboardOrder,
     AdminDashboardStats,
 } from '@/types/adminDashboard';
+
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 
 defineProps<{
     adminTools: AdminToolGroup[];
@@ -216,6 +220,7 @@ function formatDownloadType(value: string): string {
                 </Button>
 
                 <Button
+                    v-if="featureEnabled('ai_integration')"
                     variant="outline"
                     class="h-auto justify-start gap-3 px-4 py-4"
                     as-child

@@ -13,7 +13,7 @@ return [
 
     'providers' => [
         'ollama' => [
-            'base_url' => rtrim(env('OLLAMA_ASSET_BASE_URL', 'https://ai.uncladcollection.com'), '/'),
+            'base_url' => rtrim(env('OLLAMA_ASSET_BASE_URL', 'http://127.0.0.1:11434'), '/'),
             'token' => env('OLLAMA_ASSET_API_TOKEN'),
             'model' => env('OLLAMA_ASSET_MODEL', 'qwen3-vl:8b'),
             'timeout_seconds' => (int) env('OLLAMA_ASSET_TIMEOUT_SECONDS', 300),

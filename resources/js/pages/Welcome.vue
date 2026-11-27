@@ -7,9 +7,15 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
+
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowRight, BookOpen, Image as ImageIcon, ShieldCheck, Users } from '@lucide/vue';
 import { computed } from 'vue';
+import { normalizeHomepageOrder } from '@/lib/homepageLayout';
 import PublicAdPlacement from '@/components/Advertising/PublicAdPlacement.vue';
 import HomepageDiscoverySections from '@/components/Discovery/HomepageDiscoverySections.vue';
 import PublicCTA from '@/components/Public/PublicCTA.vue';
@@ -62,16 +68,17 @@ const props = defineProps<{
 
 const general = computed(() => props.siteSettings.general ?? {});
 const homepage = computed(() => props.siteSettings.homepage ?? {});
+const sectionOrder = computed(() => normalizeHomepageOrder(homepage.value.section_order));
 const seo = computed(() => props.siteSettings.seo ?? {});
 
 const siteName = computed(() =>
-    stringSetting(general.value.site_name, 'Unclad Collection'),
+    stringSetting(general.value.site_name, 'Marketplace Platform'),
 );
 
 const siteTagline = computed(() =>
     stringSetting(
         general.value.site_tagline,
-        'Licensed imagery and thoughtful stories for the nudist community.',
+        'Explore our website and discover what we offer.',
     ),
 );
 
@@ -123,7 +130,7 @@ function collectionHref(collection: HomeCollection): string {
 <template>
     <Head>
         <link
-            v-if="heroImage?.image_url"
+            v-if="booleanSetting(homepage.show_hero) && heroImage?.image_url"
             rel="preload"
             as="image"
             :href="heroImage.image_url"
@@ -140,23 +147,25 @@ function collectionHref(collection: HomeCollection): string {
 
     <PublicPageLayout>
         <PublicHomeHero
+            v-if="booleanSetting(homepage.show_hero)"
             :eyebrow="stringSetting(homepage.hero_eyebrow, 'Authentic media. Thoughtful stories.')"
-            :title="stringSetting(homepage.hero_title, 'A more natural way to represent nudist life.')"
+            :title="stringSetting(homepage.hero_title, 'Welcome to our website.')"
             :description="stringSetting(homepage.hero_description, siteTagline)"
             :hero-image="heroImage"
             :campaign="heroCampaign"
-            :primary-label="stringSetting(homepage.hero_primary_button_label, 'Browse Marketplace')"
+            :primary-label="stringSetting(homepage.hero_primary_button_label, term('browse_label'))"
             :primary-href="stringSetting(homepage.hero_primary_button_url, '/images')"
-            :secondary-label="stringSetting(homepage.hero_secondary_button_label, 'Read Stories')"
+            :secondary-label="stringSetting(homepage.hero_secondary_button_label, term('read_blog_label'))"
             :secondary-href="stringSetting(homepage.hero_secondary_button_url, '/blog')"
         />
 
-        <PublicAdPlacement placement="homepage-below-hero" class="mx-auto max-w-[1200px] px-5 py-6 sm:px-8 lg:px-12" />
+        <PublicAdPlacement v-if="booleanSetting(homepage.show_advertisement)" placement="homepage-below-hero" class="mx-auto max-w-[1200px] px-5 py-6 sm:px-8 lg:px-12" />
 
 
 
+        <template v-for="section in sectionOrder" :key="section">
         <section
-            v-if="booleanSetting(homepage.show_statistics)"
+            v-if="section === 'statistics' && featureEnabled('store') && featureEnabled('blog') && booleanSetting(homepage.show_statistics)"
             class="border-b border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
         >
             <div class="mx-auto grid max-w-[1440px] divide-y divide-stone-200 px-5 sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:px-8 lg:grid-cols-4 lg:px-12 dark:divide-stone-800">
@@ -164,7 +173,7 @@ function collectionHref(collection: HomeCollection): string {
                     <div class="text-3xl font-semibold tracking-tight">{{ formatNumber(statistics.images) }}+</div>
                     <div class="mt-1 text-sm text-stone-500 dark:text-stone-400">Licensed assets</div>
                 </div>
-                <div class="px-4 py-8 sm:px-7">
+                <div v-if="featureEnabled('collections')" class="px-4 py-8 sm:px-7">
                     <div class="text-3xl font-semibold tracking-tight">{{ formatNumber(statistics.collections) }}</div>
                     <div class="mt-1 text-sm text-stone-500 dark:text-stone-400">Curated collections</div>
                 </div>
@@ -179,10 +188,10 @@ function collectionHref(collection: HomeCollection): string {
             </div>
         </section>
 
-        <section class="public-deferred-section mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
+        <section v-else-if="section === 'about' && booleanSetting(homepage.show_about)" class="public-deferred-section mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
             <div class="grid gap-12 lg:grid-cols-[0.78fr_1.22fr] lg:items-start">
                 <PublicSectionHeading
-                    eyebrow="Why Unclad Collection"
+                    :eyebrow="stringSetting(homepage.about_eyebrow, 'About us')"
                     :title="stringSetting(homepage.why_title, 'Made for a community that deserves better representation')"
                     :description="stringSetting(homepage.why_description, 'A thoughtful source for natural, respectful digital media and stories.')"
                 />
@@ -192,9 +201,9 @@ function collectionHref(collection: HomeCollection): string {
                         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--brand-accent)_14%,transparent)] text-[var(--brand-accent)]">
                             <ShieldCheck class="h-5 w-5" aria-hidden="true" />
                         </div>
-                        <h3 class="mt-5 text-lg font-semibold">Respectful by design</h3>
+                        <h3 class="mt-5 text-lg font-semibold">{{ stringSetting(homepage.about_card_1_title, 'Respectful by design') }}</h3>
                         <p class="mt-2 text-sm leading-7 text-stone-600 dark:text-stone-400">
-                            Media selected to represent nudism as normal, social, wholesome, and human.
+                            {{ stringSetting(homepage.about_card_1_description, 'Carefully selected content for our audience.') }}
                         </p>
                     </article>
 
@@ -202,9 +211,9 @@ function collectionHref(collection: HomeCollection): string {
                         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--brand-secondary)_14%,transparent)] text-[var(--brand-secondary)]">
                             <ImageIcon class="h-5 w-5" aria-hidden="true" />
                         </div>
-                        <h3 class="mt-5 text-lg font-semibold">Purpose-built licensing</h3>
+                        <h3 class="mt-5 text-lg font-semibold">{{ stringSetting(homepage.about_card_2_title, 'Purpose-built licensing') }}</h3>
                         <p class="mt-2 text-sm leading-7 text-stone-600 dark:text-stone-400">
-                            Clear options for digital publishing, organizations, clubs, resorts, and campaigns.
+                            {{ stringSetting(homepage.about_card_2_description, 'Clear options for digital publishing, organizations, clubs, resorts, and campaigns.') }}
                         </p>
                     </article>
 
@@ -212,9 +221,9 @@ function collectionHref(collection: HomeCollection): string {
                         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--brand-primary)_12%,transparent)] text-[var(--brand-primary)] dark:text-stone-100">
                             <Users class="h-5 w-5" aria-hidden="true" />
                         </div>
-                        <h3 class="mt-5 text-lg font-semibold">Community perspective</h3>
+                        <h3 class="mt-5 text-lg font-semibold">{{ stringSetting(homepage.about_card_3_title, 'Community perspective') }}</h3>
                         <p class="mt-2 text-sm leading-7 text-stone-600 dark:text-stone-400">
-                            Creative media and stories shaped around the lived experiences of nudists.
+                            {{ stringSetting(homepage.about_card_3_description, 'Creative media and stories shaped around our community.') }}
                         </p>
                     </article>
 
@@ -222,9 +231,9 @@ function collectionHref(collection: HomeCollection): string {
                         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--brand-accent)_14%,transparent)] text-[var(--brand-accent)]">
                             <BookOpen class="h-5 w-5" aria-hidden="true" />
                         </div>
-                        <h3 class="mt-5 text-lg font-semibold">More than stock media</h3>
+                        <h3 class="mt-5 text-lg font-semibold">{{ stringSetting(homepage.about_card_4_title, 'More than stock media') }}</h3>
                         <p class="mt-2 text-sm leading-7 text-stone-600 dark:text-stone-400">
-                            Stories, guidance, advocacy, ideas, and resources alongside the marketplace.
+                            {{ stringSetting(homepage.about_card_4_description, 'Stories, guidance, advocacy, ideas, and resources alongside the marketplace.') }}
                         </p>
                     </article>
                 </div>
@@ -232,7 +241,7 @@ function collectionHref(collection: HomeCollection): string {
         </section>
 
         <section
-            v-if="booleanSetting(homepage.show_featured_collections) && featuredCollections.length"
+            v-else-if="section === 'collections' && featureEnabled('collections') && booleanSetting(homepage.show_featured_collections) && featuredCollections.length"
             class="bg-[color-mix(in_srgb,var(--brand-secondary)_7%,white)] py-20 dark:bg-[color-mix(in_srgb,var(--brand-secondary)_12%,#0c0a09)] lg:py-28"
         >
             <div class="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
@@ -244,7 +253,7 @@ function collectionHref(collection: HomeCollection): string {
                     />
 
                     <Link href="/images" class="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[var(--brand-accent)]">
-                        Browse the marketplace
+                        {{ term('browse_label') }}
                         <ArrowRight class="h-4 w-4" aria-hidden="true" />
                     </Link>
                 </div>
@@ -287,10 +296,10 @@ function collectionHref(collection: HomeCollection): string {
             </div>
         </section>
 
-        <HomepageDiscoverySections :sections="homepageDiscoverySections" />
+        <HomepageDiscoverySections v-else-if="section === 'discovery' && featureEnabled('store') && booleanSetting(homepage.show_discovery)" :sections="homepageDiscoverySections.filter(section => featureEnabled('collections') || !['primary_collections', 'secondary_collections'].includes(section.key))" />
 
         <section
-            v-if="booleanSetting(homepage.show_latest_articles) && latestArticles.length"
+            v-else-if="section === 'articles' && featureEnabled('blog') && booleanSetting(homepage.show_latest_articles) && latestArticles.length"
             class="border-y border-stone-200 bg-white py-20 dark:border-stone-800 dark:bg-stone-900 lg:py-28"
         >
             <div class="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
@@ -298,11 +307,11 @@ function collectionHref(collection: HomeCollection): string {
                     <PublicSectionHeading
                         :eyebrow="stringSetting(homepage.articles_eyebrow, 'Ideas and experiences')"
                         :title="stringSetting(homepage.articles_title, 'Stories from the community')"
-                        :description="stringSetting(homepage.articles_description, 'Read practical guidance, personal experiences, advocacy, and thoughtful perspectives on nudist life.')"
+                        :description="stringSetting(homepage.articles_description, 'Read our latest articles and perspectives.')"
                     />
 
                     <Link href="/blog" class="inline-flex shrink-0 items-center gap-2 text-sm font-semibold text-[var(--brand-accent)]">
-                        Read all stories
+                        {{ term('read_blog_label') }}
                         <ArrowRight class="h-4 w-4" aria-hidden="true" />
                     </Link>
                 </div>
@@ -358,12 +367,14 @@ function collectionHref(collection: HomeCollection): string {
         </section>
 
         <PublicCTA
+            v-else-if="section === 'cta' && booleanSetting(homepage.show_cta) && featureEnabled('store') && featureEnabled('customer_registration')"
             :title="stringSetting(homepage.cta_title, 'Find the right asset. Tell a better story.')"
             :description="stringSetting(homepage.cta_description, 'Create an account to save favorites, build your library, and stay connected with new assets and stories.')"
             :primary-label="stringSetting(homepage.cta_button_label, 'Create an Account')"
             primary-href="/register"
-            secondary-label="Browse Marketplace"
+            :secondary-label="term('browse_label')"
             secondary-href="/images"
         />
+        </template>
     </PublicPageLayout>
 </template>

@@ -206,7 +206,7 @@ const selectedLicenseTypeId = ref<number | null>(licenseTypes[0].id);
     <div class="space-y-12 p-6">
         <PageHeader
             eyebrow="Development"
-            title="Unclad Collection UI Kit"
+            title="Application UI Kit"
             description="A living showcase of reusable components used throughout the application."
         >
             <div class="mt-6 flex flex-wrap gap-2">

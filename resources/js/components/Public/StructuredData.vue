@@ -34,17 +34,17 @@ const seo = computed<SharedSeoSettings>(() => {
 
         site_name: String(
             shared.site_name
-            ?? 'Unclad Collection',
+            ?? 'Marketplace Platform',
         ),
 
         default_title: String(
             shared.default_title
-            ?? 'Unclad Collection',
+            ?? 'Marketplace Platform',
         ),
 
         default_description: String(
             shared.default_description
-            ?? 'Licensed imagery and thoughtful stories for the nudist community.',
+            ?? 'Explore our website and discover what we offer.',
         ),
 
         default_image_url:

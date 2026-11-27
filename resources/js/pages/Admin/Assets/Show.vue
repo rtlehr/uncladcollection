@@ -3,6 +3,8 @@ import PublicBlankLayout from '@/layouts/PublicBlankLayout.vue';
 export default { layout: PublicBlankLayout };
 </script>
 <script setup lang="ts">
+import { useSiteSettings as useBrandIdentity } from '@/composables/useSiteSettings';
+const brandIdentity = useBrandIdentity();
 import { Link } from '@inertiajs/vue3';
 import { Eye, FolderOpen, UserRound } from '@lucide/vue';
 import AssetFormatBadge from '@/components/Assets/Public/AssetFormatBadge.vue';
@@ -33,7 +35,7 @@ defineProps<{ asset: PublicAsset; offerings: PublicAssetOffering[]; relatedAsset
                 <div>
                     <Link v-if="asset.collection" :href="`/collections/${asset.collection.slug}`" class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--brand-accent)]"><FolderOpen class="h-4 w-4" />{{ asset.collection.name }}</Link>
                     <div class="mt-3 flex flex-wrap items-center gap-3"><h1 class="text-3xl font-semibold tracking-tight sm:text-5xl">{{ asset.title }}</h1><span class="rounded-full bg-stone-200 px-3 py-1 text-xs font-semibold dark:bg-stone-800">{{ asset.asset_type_label }}</span><span v-if="asset.is_ai_generated" class="rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-200">AI Generated</span></div>
-                    <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-stone-500"><span class="inline-flex items-center gap-2"><UserRound class="h-4 w-4" />{{ asset.photographer || 'Unclad Collection' }}</span><span class="inline-flex items-center gap-2"><Eye class="h-4 w-4" />{{ asset.views_count }} views</span></div>
+                    <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-stone-500"><span class="inline-flex items-center gap-2"><UserRound class="h-4 w-4" />{{ asset.photographer || brandIdentity.siteName }}</span><span class="inline-flex items-center gap-2"><Eye class="h-4 w-4" />{{ asset.views_count }} views</span></div>
                     <p v-if="asset.description" class="mt-7 max-w-4xl text-lg leading-8 text-stone-600 dark:text-stone-300">{{ asset.description }}</p>
                     <div class="mt-6 flex flex-wrap gap-2"><AssetFormatBadge v-for="format in asset.formats" :key="format" :format="format" /></div>
                 </div>

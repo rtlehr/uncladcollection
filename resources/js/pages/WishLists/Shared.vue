@@ -4,6 +4,8 @@ export default { layout: PublicBlankLayout };
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
 import { Head, Link } from '@inertiajs/vue3';
 import { Heart } from '@lucide/vue';
 import { computed } from 'vue';
@@ -40,7 +42,7 @@ const assets = computed(() => props.items.data.map((item) => item.asset));
                 <p class="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--brand-accent)]">Shared wish list</p>
                 <h1 class="mt-4 text-3xl font-semibold tracking-[-0.035em] sm:text-5xl">{{ wish_list.name }}</h1>
                 <p v-if="wish_list.description" class="mt-4 max-w-2xl text-base leading-7 text-stone-600 dark:text-stone-400">{{ wish_list.description }}</p>
-                <p class="mt-3 text-sm text-stone-500">Shared by {{ wish_list.owner_name || 'an Unclad Collection member' }} · {{ wish_list.items_count }} assets</p>
+                <p class="mt-3 text-sm text-stone-500">Shared by {{ wish_list.owner_name || 'a member' }} · {{ wish_list.items_count }} assets</p>
             </div>
         </section>
         <section class="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 lg:px-12">
@@ -49,7 +51,7 @@ const assets = computed(() => props.items.data.map((item) => item.asset));
                 <Heart class="mx-auto h-8 w-8 text-stone-400" />
                 <h2 class="mt-4 text-xl font-semibold">No available assets</h2>
                 <p class="mt-2 text-sm text-stone-500">This list is empty or its saved assets are no longer available.</p>
-                <Link href="/images" class="mt-6 inline-flex min-h-11 items-center rounded-full bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white">Browse Marketplace</Link>
+                <Link href="/images" class="mt-6 inline-flex min-h-11 items-center rounded-full bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white">{{ term('browse_label') }}</Link>
             </div>
             <PublicPagination v-if="items.last_page > 1" class="mt-10" :pagination="items" />
         </section>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSiteSettings as useBrandIdentity } from '@/composables/useSiteSettings';
+const brandIdentity = useBrandIdentity();
 import { ExternalLink, UserRound } from '@lucide/vue';
 
 import type { Author } from '@/types/blog';
@@ -31,7 +33,7 @@ defineProps<{
 
             <div>
                 <div class="text-lg font-semibold">
-                    {{ author?.name ?? 'Unclad Collection' }}
+                    {{ author?.name ?? brandIdentity.siteName }}
                 </div>
 
                 <div
@@ -46,7 +48,7 @@ defineProps<{
         <p class="mt-4 text-sm leading-7 text-stone-600 dark:text-stone-400">
             {{
                 author?.author_bio
-                ?? 'Contributor to Unclad Collection, sharing articles, photography, and resources for the nudist and naturist community.'
+                ?? 'Contributor sharing articles and resources.'
             }}
         </p>
 

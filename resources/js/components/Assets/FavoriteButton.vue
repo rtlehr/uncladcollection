@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { router } from '@inertiajs/vue3';
 import { Heart } from '@lucide/vue';
 
@@ -51,6 +53,7 @@ function toggleFavorite() {
 
 <template>
     <Button
+        v-if="featureEnabled('wish_lists')"
         type="button"
         variant="outline"
         :size="variant === 'icon' ? 'icon' : 'default'"

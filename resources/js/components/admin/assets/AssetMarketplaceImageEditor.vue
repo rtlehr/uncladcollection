@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSiteSettings as useBrandIdentity } from '@/composables/useSiteSettings';
+const brandIdentity = useBrandIdentity();
 import { Crop, ImageIcon, RefreshCw, Trash2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 
@@ -210,7 +212,7 @@ function applyEdited(payload: {
 
                 <div class="flex items-end justify-between gap-4">
                     <p class="line-clamp-1 text-sm text-muted-foreground">
-                        By {{ creator || 'Unclad Collection' }}
+                        By {{ creator || brandIdentity.siteName }}
                     </p>
 
                     <p class="shrink-0 text-sm font-semibold">

@@ -16,7 +16,7 @@
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;">
                     <tr>
                         <td style="background:#171717;color:#ffffff;padding:22px 28px;font-size:20px;font-weight:700;">
-                            Unclad Collection
+                            {{ marketplace_site_name() }}
                         </td>
                     </tr>
                     <tr>
@@ -26,7 +26,7 @@
                     </tr>
                     <tr>
                         <td style="border-top:1px solid #eeeeee;padding:18px 28px;color:#737373;font-size:12px;line-height:1.5;">
-                            This message was sent by Unclad Collection.
+                            This message was sent by {{ marketplace_site_name() }}.
                             @if (! empty($unsubscribeUrl))
                                 <br><a href="{{ $unsubscribeUrl }}" style="color:#525252;">Unsubscribe from this optional email category</a>
                             @endif

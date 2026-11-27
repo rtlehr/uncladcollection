@@ -14,6 +14,10 @@ class PageHelpContext
 
     public function forRequest(Request $request): ?array
     {
+        if (! app(\App\Services\MarketplaceFeatureService::class)->enabled('page_help')) {
+            return null;
+        }
+
         $route = $request->route();
 
         $page = $this->registry->forRoute(

@@ -11,7 +11,7 @@ import { Head, Link } from '@inertiajs/vue3';
         <section class="w-full rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-sm dark:border-stone-800 dark:bg-stone-900">
             <h1 class="text-3xl font-semibold">Your email preference was updated</h1>
             <p class="mt-4 text-stone-600 dark:text-stone-300">You will no longer receive that optional email category. Required service and security messages are unaffected.</p>
-            <Link href="/" class="mt-8 inline-flex rounded-xl bg-[var(--brand-primary)] px-5 py-3 font-medium text-white">Return to Unclad Collection</Link>
+            <Link href="/" class="mt-8 inline-flex rounded-xl bg-[var(--brand-primary)] px-5 py-3 font-medium text-white">Return to the website</Link>
         </section>
     </main>
 </template>

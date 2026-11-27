@@ -90,7 +90,7 @@ class BlogContentAssistantService
         $bodyDetail = (string) $data['body_detail_level'];
 
         return <<<PROMPT
-You are the Unclad Collection Blog AI Assistant. Analyze the supplied draft and return valid JSON only. Do not use markdown fences or add commentary outside the JSON.
+You are the Blog AI Assistant. Analyze the supplied draft and return valid JSON only. Do not use markdown fences or add commentary outside the JSON.
 
 ARTICLE TITLE:
 {$data['title']}
@@ -162,7 +162,7 @@ Return this exact JSON object shape:
   "internal_link_ideas": [
     {
       "anchor_text": "suggested anchor text",
-      "target_topic": "related Unclad Collection article, category, collection, or resource to link to",
+      "target_topic": "related website article, category, collection, or resource to link to",
       "reason": "why the link is useful"
     }
   ]

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSiteSettings as useBrandIdentity } from '@/composables/useSiteSettings';
+const brandIdentity = useBrandIdentity();
 import { Boxes, Check, ImageIcon, Search, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 
@@ -175,7 +177,7 @@ return;
                             <div class="p-3.5">
                                 <p class="line-clamp-2 text-sm font-semibold leading-snug">{{ asset.title }}</p>
                                 <div class="mt-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                                    <span class="truncate">{{ asset.photographer ?? 'Unclad Collection' }}</span>
+                                    <span class="truncate">{{ asset.photographer ?? brandIdentity.siteName }}</span>
                                     <span v-if="asset.asset_type_label" class="shrink-0 rounded-full bg-muted px-2 py-0.5 font-semibold">{{ asset.asset_type_label }}</span>
                                 </div>
                             </div>
@@ -230,7 +232,7 @@ return;
                                     <div class="text-[11px] font-bold uppercase tracking-[0.13em] text-primary">{{ selected.asset_type_label ?? 'Marketplace Asset' }}</div>
                                     <h3 class="mt-1 line-clamp-2 text-base font-semibold leading-tight">{{ heading || selected.title }}</h3>
                                     <p v-if="description" class="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">{{ description }}</p>
-                                    <p class="mt-2 truncate text-xs text-muted-foreground">By {{ selected.photographer ?? 'Unclad Collection' }}</p>
+                                    <p class="mt-2 truncate text-xs text-muted-foreground">By {{ selected.photographer ?? brandIdentity.siteName }}</p>
                                     <div v-if="previewFormats.length" class="mt-3 flex flex-wrap gap-1.5">
                                         <span v-for="format in previewFormats" :key="format" class="rounded-full border bg-muted/60 px-2 py-1 text-[10px] font-bold">{{ format }}</span>
                                     </div>

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { useSiteSettings as useBrandIdentity } from '@/composables/useSiteSettings';
+const brandIdentity = useBrandIdentity();
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { ArrowUpRight, Heart, Play } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -95,7 +99,7 @@ return;
                 </div>
             </Link>
 
-            <div v-if="asset.is_favoritable" class="absolute right-3 top-3 z-20 flex flex-col gap-2">
+            <div v-if="featureEnabled('wish_lists') && asset.is_favoritable" class="absolute right-3 top-3 z-20 flex flex-col gap-2">
             <button
                 type="button"
                 class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50"
@@ -127,7 +131,7 @@ return;
         </div>
 
         <div class="flex flex-1 flex-col p-5 sm:p-5">
-            <div v-if="showCollection && asset.collection" class="mb-2 truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-accent)]">
+            <div v-if="featureEnabled('collections') && showCollection && asset.collection" class="mb-2 truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--brand-accent)]">
                 {{ asset.collection.name }}
             </div>
 
@@ -136,7 +140,7 @@ return;
             </Link>
 
             <p class="mt-2 min-w-0 truncate text-sm text-stone-500 dark:text-stone-400">
-                {{ asset.photographer ? `By ${asset.photographer}` : 'Unclad Collection' }}
+                {{ asset.photographer ? `By ${asset.photographer}` : brandIdentity.siteName }}
             </p>
 
             <div class="mt-auto pt-5">

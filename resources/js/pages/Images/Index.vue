@@ -4,6 +4,8 @@ export default { layout: PublicBlankLayout };
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
 import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import PublicAdPlacement from '@/components/Advertising/PublicAdPlacement.vue';
@@ -206,12 +208,12 @@ function selectSuggestion(suggestion: PublicSearchSuggestion): void {
 
 <template>
     <PublicSeoHead
-        title="Digital Asset Library"
-        description="Browse authentic, respectful, licensed naturist and nudist lifestyle images, vectors, video, and downloadable media."
+        :title="term('marketplace_name')"
+        :description="`Browse ${term('item_plural')} in our ${term('marketplace_name')}.`"
         canonical-path="/images"
         :robots="activeFilters.length > 0 || assets.current_page > 1 ? 'noindex, follow, max-image-preview:large' : 'index, follow, max-image-preview:large'"
     />
-    <StructuredData :breadcrumbs="[{ name: 'Home', url: '/' }, { name: 'Assets', url: '/images' }]" />
+    <StructuredData :breadcrumbs="[{ name: 'Home', url: '/' }, { name: term('item_plural'), url: '/images' }]" />
 
     <PublicPageLayout>
         <GalleryHero v-model:search="search" :total="assets.total" :suggestions="suggestions" @search="reload" @suggestion="selectSuggestion" />
@@ -237,7 +239,7 @@ function selectSuggestion(suggestion: PublicSearchSuggestion): void {
 
         <section class="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 sm:py-10 lg:px-12 lg:py-14">
             <div class="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <PublicResultSummary :from="assets.from" :to="assets.to" :total="assets.total" item-label="assets" :filtered="activeFilters.length > 0" />
+                <PublicResultSummary :from="assets.from" :to="assets.to" :total="assets.total" :item-label="term('item_plural').toLowerCase()" :filtered="activeFilters.length > 0" />
                 <PublicActiveFilters :items="activeFilters" @remove="removeFilter" @clear="resetFilters" />
             </div>
             <PublicAdPlacement placement="asset-gallery-inline" class="mb-8" />

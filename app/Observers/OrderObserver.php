@@ -18,7 +18,7 @@ class OrderObserver implements ShouldHandleEventsAfterCommit
 
         $details = match ($order->status) {
             Order::STATUS_PAID => ['Order paid', "Your order {$order->order_number} has been paid and is being prepared."],
-            Order::STATUS_FAILED => ['Payment unsuccessful', "Payment for order {$order->order_number} was unsuccessful. Your card was not charged by Unclad Collection."],
+            Order::STATUS_FAILED => ['Payment unsuccessful', "Payment for order {$order->order_number} was unsuccessful. Your card was not charged by this website."],
             Order::STATUS_CANCELED => ['Order canceled', "Order {$order->order_number} was canceled."],
             Order::STATUS_REFUNDED => ['Order refunded', "Order {$order->order_number} has been refunded."],
             Order::STATUS_PARTIALLY_REFUNDED => ['Order partially refunded', "A partial refund was issued for order {$order->order_number}."],

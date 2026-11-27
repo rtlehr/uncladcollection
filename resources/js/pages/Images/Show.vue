@@ -7,6 +7,12 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
+import { useSiteSettings as useBrandIdentity } from '@/composables/useSiteSettings';
+const brandIdentity = useBrandIdentity();
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
@@ -160,7 +166,7 @@ function visitNext(): void {
         :title="imageRecord.title"
         :description="
             imageRecord.description
-            || `${imageRecord.title} from the Unclad Collection image library.`
+            || `${imageRecord.title} from our image library.`
         "
         :image="previewUrl"
         :canonical-path="`/images/${imageRecord.slug}`"
@@ -171,7 +177,7 @@ function visitNext(): void {
 
         :breadcrumbs="[
             { name: 'Home', url: '/' },
-            { name: 'Marketplace', url: '/images' },
+            { name: term('marketplace_name'), url: '/images' },
             { name: imageRecord.title, url: `/images/${imageRecord.slug}` },
         ]"
 
@@ -236,7 +242,7 @@ function visitNext(): void {
                     <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                         <div class="max-w-3xl">
                             <Link
-                                v-if="imageRecord.collection"
+                                v-if="featureEnabled('collections') && imageRecord.collection"
                                 :href="imageRecord.collection.slug ? `/collections/${imageRecord.collection.slug}` : `/images?collection_id=${imageRecord.collection.id}`"
                                 class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--brand-accent)]"
                             >
@@ -253,7 +259,7 @@ function visitNext(): void {
                                     <UserRound class="h-4 w-4" />
                                     {{
                                         imageRecord.photographer
-                                            || 'Unclad Collection'
+                                            || brandIdentity.siteName
                                     }}
                                 </span>
 
@@ -264,6 +270,7 @@ function visitNext(): void {
                         </div>
 
                         <button
+                            v-if="featureEnabled('wish_lists')"
                             type="button"
                             class="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-stone-300 px-5 text-sm font-semibold transition hover:border-[var(--brand-accent)] hover:text-[var(--brand-accent)] dark:border-stone-700"
                             :aria-pressed="favoriteState"
@@ -320,12 +327,12 @@ function visitNext(): void {
             </div>
 
             <aside class="space-y-5 lg:sticky lg:top-24 lg:self-start">
-                <div id="purchase-panel" class="scroll-mt-24">
+                <div v-if="featureEnabled('asset_licensing')" id="purchase-panel" class="scroll-mt-24">
                     <PurchasePanel
                         :image-id="imageRecord.id"
                         :image-title="imageRecord.title"
                         :licenses="licenseTypes"
-                        :can-purchase="imageRecord.can_purchase"
+                        :can-purchase="featureEnabled('asset_licensing') && imageRecord.can_purchase"
                         :is-purchased="imageRecord.is_purchased"
                     />
                 </div>
@@ -445,7 +452,7 @@ function visitNext(): void {
 
                 <div class="rounded-3xl border border-stone-200 bg-white p-6 dark:border-stone-800 dark:bg-stone-900">
                     <h2 class="font-semibold">
-                        About the Creator
+                        About the {{ term('creator_name') }}
                     </h2>
 
                     <div class="mt-4 flex items-center gap-3">
@@ -457,12 +464,12 @@ function visitNext(): void {
                             <div class="font-medium">
                                 {{
                                     imageRecord.photographer
-                                        || 'Unclad Collection'
+                                        || brandIdentity.siteName
                                 }}
                             </div>
 
                             <div class="text-xs text-stone-500">
-                                Asset creator
+                                {{ term('item_singular') }} {{ term('creator_name').toLowerCase() }}
                             </div>
                         </div>
                     </div>
@@ -535,7 +542,7 @@ function visitNext(): void {
         />
 
         <MobilePurchaseBar
-            :can-purchase="imageRecord.can_purchase"
+            :can-purchase="featureEnabled('asset_licensing') && imageRecord.can_purchase"
             :can-download="imageRecord.can_download"
             :image-id="imageRecord.id"
         />

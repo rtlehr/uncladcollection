@@ -18,6 +18,7 @@ class PublicPageController extends Controller
             ->firstOrFail();
 
         if ($page->page_type === PublicPage::TYPE_SUPPORT) {
+            abort_unless(app(\App\Services\MarketplaceFeatureService::class)->enabled('support_tickets'), 404);
             return redirect()->route('support.landing', status: 301);
         }
         return Inertia::render('PublicPages/Show',['publicPage'=>[

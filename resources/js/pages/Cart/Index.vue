@@ -7,6 +7,8 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
     ArrowLeft,
@@ -251,7 +253,7 @@ function clearCart(): void {
                     href="/images"
                     class="mt-6 inline-flex h-11 items-center rounded-full bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white"
                 >
-                    Browse Marketplace
+                    {{ term('browse_label') }}
                 </Link>
             </div>
 

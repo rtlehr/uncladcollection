@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSiteSettings as useBrandIdentity } from '@/composables/useSiteSettings';
+const brandIdentity = useBrandIdentity();
 import { Link } from '@inertiajs/vue3';
 
 import { blogCardImage } from '@/lib/contentImages';
@@ -121,7 +123,7 @@ withDefaults(
                 ]"
             >
                 <span v-if="showAuthor">
-                    {{ post.author?.name ?? 'Unclad Collection' }}
+                    {{ post.author?.name ?? brandIdentity.siteName }}
                 </span>
 
                 <span>

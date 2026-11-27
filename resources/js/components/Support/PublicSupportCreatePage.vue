@@ -32,7 +32,7 @@ defineProps<{
         <title>Submit a Support Request</title>
         <meta
             name="description"
-            content="Submit a support request to the Unclad Collection team."
+            content="Submit a support request to our support team."
         />
     </Head>
 

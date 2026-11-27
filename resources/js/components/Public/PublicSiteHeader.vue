@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
+
 import { Link, usePage } from '@inertiajs/vue3';
 import { Menu, X } from '@lucide/vue';
 import {
@@ -27,7 +32,7 @@ const isAuthenticated = computed(() => Boolean(authUser.value));
 const canAccessAdmin = computed(() => authUser.value?.permissions?.includes('view_admin') ?? false);
 
 const siteName = computed(
-    () => site.value.name || 'Unclad Collection',
+    () => site.value.name || 'Marketplace Platform',
 );
 
 const publicNavigation = computed(
@@ -85,14 +90,16 @@ onBeforeUnmount(() => {
                 @click="closeMenu"
             >
                 <img
-                    v-if="site.logo_horizontal_url || site.logo_url"
-                    :src="site.logo_horizontal_url || site.logo_url"
+                    v-if="site.logo_dark_url || site.logo_light_url || site.logo_url"
+                    :src="site.logo_dark_url || site.logo_url || site.logo_light_url"
+                    :class="site.logo_light_url ? 'dark:hidden' : ''"
                     :alt="`${siteName} logo`"
                     class="h-8 max-w-[150px] object-contain sm:h-10 sm:max-w-52"
                 />
+                <img v-if="site.logo_light_url" :src="site.logo_light_url" :alt="`${siteName} logo`" class="hidden h-8 max-w-52 object-contain dark:block sm:h-10" />
 
                 <span
-                    v-else
+                    v-if="!(site.logo_dark_url || site.logo_light_url || site.logo_url)"
                     class="truncate text-lg font-semibold tracking-tight sm:text-xl"
                 >
                     {{ siteName }}
@@ -104,17 +111,17 @@ onBeforeUnmount(() => {
                 aria-label="Primary navigation"
             >
                 <Link
-                    href="/images"
+                    v-if="featureEnabled('store')" href="/images"
                     class="transition hover:text-[var(--brand-accent)]"
                 >
-                    Marketplace
+                    {{ term('marketplace_name') }}
                 </Link>
 
                 <Link
-                    href="/blog"
+                    v-if="featureEnabled('blog')" href="/blog"
                     class="transition hover:text-[var(--brand-accent)]"
                 >
-                    Stories
+                    {{ term('blog_name') }}
                 </Link>
 
                 <div
@@ -133,7 +140,7 @@ onBeforeUnmount(() => {
             </nav>
 
             <div class="hidden items-center gap-3 lg:flex">
-                <PublicCartMenu />
+                <PublicCartMenu v-if="featureEnabled('asset_licensing')" />
 
                 <Link
                     v-if="canAccessAdmin"
@@ -160,6 +167,7 @@ onBeforeUnmount(() => {
                     </Link>
 
                     <Link
+                        v-if="featureEnabled('customer_registration')"
                         :href="register()"
                         class="inline-flex h-10 items-center rounded-full bg-[var(--brand-primary)] px-5 text-sm font-medium text-white"
                     >
@@ -177,7 +185,7 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="flex shrink-0 items-center gap-2 lg:hidden">
-                <PublicCartMenu compact />
+                <PublicCartMenu v-if="featureEnabled('asset_licensing')" compact />
 
                 <button
                     type="button"
@@ -218,23 +226,23 @@ onBeforeUnmount(() => {
                 aria-label="Mobile navigation"
             >
                 <Link
-                    href="/images"
+                    v-if="featureEnabled('store')" href="/images"
                     class="flex min-h-12 items-center rounded-xl px-4 py-3 font-medium hover:bg-stone-100 dark:hover:bg-stone-900"
                     @click="closeMenu"
                 >
-                    Marketplace
+                    {{ term('marketplace_name') }}
                 </Link>
 
                 <Link
-                    href="/blog"
+                    v-if="featureEnabled('blog')" href="/blog"
                     class="flex min-h-12 items-center rounded-xl px-4 py-3 font-medium hover:bg-stone-100 dark:hover:bg-stone-900"
                     @click="closeMenu"
                 >
-                    Stories
+                    {{ term('blog_name') }}
                 </Link>
 
                 <Link
-                    v-if="isAuthenticated"
+                    v-if="isAuthenticated && featureEnabled('wish_lists')"
                     href="/account/wish-lists"
                     class="flex min-h-12 items-center rounded-xl px-4 py-3 font-medium hover:bg-stone-100 dark:hover:bg-stone-900"
                     @click="closeMenu"
@@ -253,7 +261,7 @@ onBeforeUnmount(() => {
                 </Link>
 
                 <Link
-                    href="/cart"
+                    v-if="featureEnabled('asset_licensing')" href="/cart"
                     class="flex min-h-12 items-center rounded-xl px-4 py-3 font-medium hover:bg-stone-100 dark:hover:bg-stone-900"
                     @click="closeMenu"
                 >
@@ -292,6 +300,7 @@ onBeforeUnmount(() => {
                     </Link>
 
                     <Link
+                        v-if="featureEnabled('customer_registration')"
                         :href="register()"
                         class="flex min-h-12 items-center justify-center rounded-full bg-[var(--brand-primary)] px-5 py-3 text-center font-medium text-white"
                         @click="closeMenu"

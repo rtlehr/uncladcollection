@@ -7,6 +7,8 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import PublicBreadcrumbs from '@/components/Public/PublicBreadcrumbs.vue';
 import PublicFAQ from '@/components/Public/PublicFAQ.vue';
@@ -148,7 +150,7 @@ function submitContact(): void {
             </div>
 
             <form
-                v-if="publicPage.page_type === 'contact'"
+                v-if="publicPage.page_type === 'contact' && featureEnabled('support_tickets')"
                 class="mt-10 space-y-5 rounded-3xl border bg-white p-6 shadow-sm dark:bg-stone-900 sm:p-8"
                 @submit.prevent="submitContact"
             >

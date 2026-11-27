@@ -65,7 +65,7 @@ const breadcrumbs = [
 <template>
     <PublicSeoHead
         title="Reset password"
-        description="Choose a new password for your Unclad Collection account."
+        description="Choose a new password for your account."
         canonical-path="/reset-password"
         noindex
     />
@@ -114,7 +114,7 @@ const breadcrumbs = [
                         >
                             Create a new password for your account. Once saved,
                             you can return to the login page and continue using
-                            Unclad Collection.
+                            this website.
                         </p>
 
                         <div

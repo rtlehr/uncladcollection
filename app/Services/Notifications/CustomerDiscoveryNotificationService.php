@@ -17,6 +17,9 @@ class CustomerDiscoveryNotificationService
     public function scanWishLists(?int $userId = null, bool $dryRun = false): array
     {
         $stats = ['checked' => 0, 'sent' => 0, 'updated' => 0];
+        if (! app(\App\Services\MarketplaceFeatureService::class)->enabled('wish_lists') || ! app(\App\Services\MarketplaceFeatureService::class)->enabled('customer_notifications')) {
+            return $stats;
+        }
         $query = WishListItem::query()->with(['wishList.user', 'asset.offerings', 'asset.collection']);
         if ($userId) $query->whereHas('wishList', fn (Builder $q) => $q->where('user_id', $userId));
 
@@ -77,6 +80,9 @@ class CustomerDiscoveryNotificationService
     public function sendInterestMatches(?int $userId = null, bool $dryRun = false): array
     {
         $stats = ['users' => 0, 'sent' => 0];
+        if (! app(\App\Services\MarketplaceFeatureService::class)->enabled('customer_notifications')) {
+            return $stats;
+        }
         $users = User::query()->where('is_disabled', false)->whereNotNull('email_verified_at');
         if ($userId) $users->whereKey($userId);
 

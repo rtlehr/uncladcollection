@@ -11,6 +11,9 @@ class SearchTermAiService
 {
     public function analyze(SearchTerm $term): SearchTermMapping
     {
+        if (! app(\App\Services\MarketplaceFeatureService::class)->enabled('ai_search_analysis')) {
+            throw new RuntimeException('AI functionality is disabled for this installation.');
+        }
         $base = rtrim((string) config('search-intelligence.ollama.base_url'), '/');
         $token = (string) config('search-intelligence.ollama.token');
         $model = (string) config('search-intelligence.ollama.model');

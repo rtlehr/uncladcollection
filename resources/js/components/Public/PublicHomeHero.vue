@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
+
 import { Link } from '@inertiajs/vue3';
 import { ArrowRight, Play, Search, Sparkles } from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
@@ -126,14 +129,14 @@ return;
                 <h1 class="mt-6 text-4xl font-semibold leading-[1.02] tracking-[-0.045em] sm:text-6xl lg:text-7xl">{{ effectiveTitle }}</h1>
                 <p v-if="effectiveDescription" class="mt-6 max-w-xl text-base leading-8 opacity-85 sm:text-lg">{{ effectiveDescription }}</p>
 
-                <form v-if="campaign?.show_search ?? true" action="/images" method="get" class="mt-8 flex w-full max-w-xl items-center gap-2 rounded-full border border-white/25 bg-white/95 p-2 text-stone-900 shadow-xl" role="search">
+                <form v-if="featureEnabled('store') && (campaign?.show_search ?? true)" action="/images" method="get" class="mt-8 flex w-full max-w-xl items-center gap-2 rounded-full border border-white/25 bg-white/95 p-2 text-stone-900 shadow-xl" role="search">
                     <Search class="ml-3 h-5 w-5 text-stone-400" /><input name="search" type="search" placeholder="Search the marketplace..." class="min-w-0 flex-1 border-0 bg-transparent px-2 py-2 text-sm outline-none" />
                     <button class="h-11 rounded-full bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white">Search</button>
                 </form>
 
                 <div class="mt-6 flex flex-wrap gap-3">
-                    <Link :href="effectivePrimaryHref" @click="trackCampaign('click', 'primary')" class="inline-flex h-12 items-center gap-2 rounded-full bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white">{{ effectivePrimaryLabel }}<ArrowRight class="h-4 w-4" /></Link>
-                    <Link v-if="effectiveSecondaryLabel" :href="effectiveSecondaryHref" @click="trackCampaign('click', 'secondary')" class="inline-flex h-12 items-center rounded-full border border-current/30 bg-white/10 px-6 text-sm font-semibold backdrop-blur">{{ effectiveSecondaryLabel }}</Link>
+                    <Link v-if="featureEnabled('store')" :href="effectivePrimaryHref" @click="trackCampaign('click', 'primary')" class="inline-flex h-12 items-center gap-2 rounded-full bg-[var(--brand-primary)] px-6 text-sm font-semibold text-white">{{ effectivePrimaryLabel }}<ArrowRight class="h-4 w-4" /></Link>
+                    <Link v-if="featureEnabled('blog') && effectiveSecondaryLabel" :href="effectiveSecondaryHref" @click="trackCampaign('click', 'secondary')" class="inline-flex h-12 items-center rounded-full border border-current/30 bg-white/10 px-6 text-sm font-semibold backdrop-blur">{{ effectiveSecondaryLabel }}</Link>
                 </div>
             </div>
 

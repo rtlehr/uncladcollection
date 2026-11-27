@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
+
 import { Link, usePage } from '@inertiajs/vue3';
 import { AtSign, Camera, Globe2, Video } from '@lucide/vue';
 import { computed } from 'vue';
@@ -7,7 +12,7 @@ import { dashboard, login, register } from '@/routes';
 const page = usePage();
 const site = computed(() => (page.props.site ?? {}) as Record<string, any>);
 const isAuthenticated = computed(() => Boolean((page.props.auth as any)?.user));
-const siteName = computed(() => site.value.name || 'Unclad Collection');
+const siteName = computed(() => site.value.name || 'Marketplace Platform');
 const publicNavigation = computed(() => (page.props.public_page_navigation ?? {}) as Record<string, Array<{ label: string; href: string }>>);
 const companyPages = computed(() => publicNavigation.value.footer_company ?? []);
 const resourcePages = computed(() => publicNavigation.value.footer_resources ?? []);
@@ -26,15 +31,17 @@ const socialLinks = computed(() => [
         <div class="mx-auto grid max-w-[1440px] gap-10 px-5 py-12 sm:px-8 md:grid-cols-2 lg:grid-cols-5 lg:px-12">
             <div class="lg:col-span-2">
                 <img
-                    v-if="site.logo_horizontal_url || site.logo_url"
-                    :src="site.logo_horizontal_url || site.logo_url"
+                    v-if="site.logo_dark_url || site.logo_light_url || site.logo_url"
+                    :src="site.logo_dark_url || site.logo_url || site.logo_light_url"
+                    :class="site.logo_light_url ? 'dark:hidden' : ''"
                     :alt="`${siteName} logo`"
                     class="h-10 max-w-52 object-contain"
                 />
-                <div v-else class="text-xl font-semibold">{{ siteName }}</div>
+                <img v-if="site.logo_light_url" :src="site.logo_light_url" :alt="`${siteName} logo`" class="hidden h-8 max-w-52 object-contain dark:block sm:h-10" />
+                <div v-if="!(site.logo_dark_url || site.logo_light_url || site.logo_url)" class="text-xl font-semibold">{{ siteName }}</div>
 
                 <p class="mt-4 max-w-md text-sm leading-6 text-stone-600 dark:text-stone-400">
-                    {{ site.tagline || 'Professional digital assets and thoughtful stories for the nudist community.' }}
+                    {{ site.tagline || 'Explore our website.' }}
                 </p>
 
                 <div v-if="socialLinks.length" class="mt-6 flex gap-2">
@@ -55,10 +62,10 @@ const socialLinks = computed(() => [
             <div>
                 <h2 class="text-sm font-semibold">Explore</h2>
                 <nav class="mt-4 grid gap-3 text-sm text-stone-600 dark:text-stone-400">
-                    <Link href="/images" class="hover:text-[var(--brand-accent)]">Marketplace</Link>
-                    <Link href="/blog" class="hover:text-[var(--brand-accent)]">Stories</Link>
+                    <Link v-if="featureEnabled('store')" href="/images" class="hover:text-[var(--brand-accent)]">{{ term('marketplace_name') }}</Link>
+                    <Link v-if="featureEnabled('blog')" href="/blog" class="hover:text-[var(--brand-accent)]">{{ term('blog_name') }}</Link>
                     <Link v-for="item in resourcePages" :key="item.href" :href="item.href" class="hover:text-[var(--brand-accent)]">{{ item.label }}</Link>
-                    <Link v-if="isAuthenticated" href="/account/wish-lists" class="hover:text-[var(--brand-accent)]">Wish Lists</Link>
+                    <Link v-if="isAuthenticated && featureEnabled('wish_lists')" href="/account/wish-lists" class="hover:text-[var(--brand-accent)]">Wish Lists</Link>
                 </nav>
             </div>
 
@@ -75,7 +82,7 @@ const socialLinks = computed(() => [
                     <Link v-if="isAuthenticated" :href="dashboard()" class="hover:text-[var(--brand-accent)]">Dashboard</Link>
                     <template v-else>
                         <Link :href="login()" class="hover:text-[var(--brand-accent)]">Log in</Link>
-                        <Link :href="register()" class="hover:text-[var(--brand-accent)]">Create account</Link>
+                        <Link v-if="featureEnabled('customer_registration')" :href="register()" class="hover:text-[var(--brand-accent)]">Create account</Link>
                     </template>
                     <a v-if="site.contact_email" :href="`mailto:${site.contact_email}`" class="hover:text-[var(--brand-accent)]">
                         Contact

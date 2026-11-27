@@ -31,6 +31,10 @@ class AssetAiAssistantService
     /** @return array<int, array{value: string, label: string, model: string}> */
     public function availableProviders(): array
     {
+        if (! app(MarketplaceFeatureService::class)->enabled('ai_image_analysis')) {
+            return [];
+        }
+
         $configured = [];
 
         foreach ($this->providers as $provider) {
@@ -55,11 +59,15 @@ class AssetAiAssistantService
 
     public function isEnabled(): bool
     {
-        return (bool) config('ai-assets.enabled', true) && $this->availableProviders() !== [];
+        return app(MarketplaceFeatureService::class)->enabled('ai_image_analysis') && (bool) config('ai-assets.enabled', true) && $this->availableProviders() !== [];
     }
 
     public function analyze(string $imagePath, array $context = [], ?string $provider = null): array
     {
+        if (! $this->isEnabled()) {
+            throw new RuntimeException('AI image analysis is disabled or not configured.');
+        }
+
         $requested = $provider ?: $this->defaultProvider();
         $primary = $this->provider($requested);
 

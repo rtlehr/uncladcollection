@@ -8,7 +8,7 @@ const statusClass=(status:string)=>({sent:'bg-blue-100 text-blue-800',accepted:'
 <template>
 <Head title="Sponsorship Proposals" />
 <div class="space-y-6 p-6">
-  <AdvertiserPortalHeader title="Sponsorship Proposals" description="Review and respond to sponsorship offers from Unclad Collection." :advertiser="advertiser" />
+  <AdvertiserPortalHeader title="Sponsorship Proposals" description="Review and respond to sponsorship offers from this website." :advertiser="advertiser" />
   <div class="overflow-hidden rounded-xl border bg-background">
     <table class="w-full text-sm">
       <thead class="bg-muted/50"><tr><th class="p-3 text-left">Proposal</th><th class="p-3 text-left">Dates</th><th class="p-3 text-left">Status</th><th class="p-3 text-right">Total</th></tr></thead>

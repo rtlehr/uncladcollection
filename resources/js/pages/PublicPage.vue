@@ -7,6 +7,8 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { useSiteSettings as useBrandSettings } from '@/composables/useSiteSettings';
+const { contactEmail: brandContactEmail } = useBrandSettings();
 import { Link } from '@inertiajs/vue3';
 import ContentSection from '@/components/Public/ContentSection.vue';
 import PublicBreadcrumbs from '@/components/Public/PublicBreadcrumbs.vue';
@@ -75,7 +77,7 @@ const relatedLinks = [
 <template>
     <PublicSeoHead
         title="Public Page Template"
-        description="Learn about Unclad Collection, licensing, support, policies, and public resources."
+        description="Learn about our website, licensing, support, policies, and public resources."
         canonical-path="/public-page"
 />
 
@@ -197,10 +199,10 @@ const relatedLinks = [
                         description="Use this card for contact information, downloads, related documents, or support links."
                     >
                         <a
-                            href="mailto:info@uncladcollection.com"
+                            v-if="brandContactEmail" :href="`mailto:${brandContactEmail}`"
                             class="text-sm font-semibold text-[var(--brand-accent)]"
                         >
-                            Contact Unclad Collection
+                            Contact us
                         </a>
                     </PublicSidebarCard>
                 </aside>

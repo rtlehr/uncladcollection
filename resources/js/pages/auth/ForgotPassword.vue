@@ -8,6 +8,8 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { useSiteSettings as useBrandSettings } from '@/composables/useSiteSettings';
+const { contactEmail: brandContactEmail } = useBrandSettings();
 import { Form, Link } from '@inertiajs/vue3';
 import {
     ArrowLeft,
@@ -57,7 +59,7 @@ const breadcrumbs = [
 <template>
     <PublicSeoHead
         title="Forgot password"
-        description="Request a secure password reset link for your Unclad Collection account."
+        description="Request a secure password reset link for your account."
         canonical-path="/forgot-password"
         noindex
     />
@@ -257,12 +259,12 @@ const breadcrumbs = [
         <ContentSection
             eyebrow="Still having trouble?"
             title="Make sure you use the right email address"
-            description="Try the email address connected to your purchases, comments, or previous Unclad Collection account activity."
+            description="Try the email address connected to your purchases, comments, or previous website account activity."
             narrow
         >
             <div class="flex justify-center">
                 <a
-                    href="mailto:info@uncladcollection.com"
+                    v-if="brandContactEmail" :href="`mailto:${brandContactEmail}`"
                     class="inline-flex h-12 items-center justify-center rounded-full border border-stone-300 bg-white px-6 text-sm font-semibold text-stone-900 transition hover:border-[var(--brand-accent)] hover:text-[var(--brand-accent)] dark:border-stone-700 dark:bg-stone-900 dark:text-white"
                 >
                     Contact support

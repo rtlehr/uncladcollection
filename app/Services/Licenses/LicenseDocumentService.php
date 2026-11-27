@@ -16,7 +16,7 @@ class LicenseDocumentService
         $files = collect($license->included_asset_files_snapshot ?? [])->pluck('original_filename')->filter()->values();
 
         $lines = [
-            'UNCLAD COLLECTION',
+            marketplace_site_name(),
             'LICENSE CERTIFICATE',
             '',
             'Certificate generated: '.now()->format('F j, Y g:i A T'),
@@ -44,7 +44,7 @@ class LicenseDocumentService
         }
 
         $lines[] = '';
-        $lines[] = 'This certificate is generated from the immutable purchase record retained by Unclad Collection. It does not expand or replace the purchased license terms.';
+        $lines[] = 'This certificate is generated from the immutable purchase record retained by the issuing marketplace. It does not expand or replace the purchased license terms.';
 
         return $this->pdf->render($lines, 'License Certificate '.$license->license_key);
     }
@@ -56,7 +56,7 @@ class LicenseDocumentService
         $order = $license->order;
 
         $lines = [
-            'UNCLAD COLLECTION',
+            marketplace_site_name(),
             'PROOF OF PURCHASE',
             '',
             'Document generated: '.now()->format('F j, Y g:i A T'),
@@ -73,7 +73,7 @@ class LicenseDocumentService
             'Order total: '.($order?->total_formatted ?? 'Not available'),
             'Currency: '.strtoupper((string) ($order?->currency ?? 'USD')),
             '',
-            'This document confirms the purchase record maintained by Unclad Collection. It is not a payment-card statement and does not disclose protected payment credentials.',
+            'This document confirms the purchase record maintained by the issuing marketplace. It is not a payment-card statement and does not disclose protected payment credentials.',
         ];
 
         return $this->pdf->render($lines, 'Proof of Purchase '.$license->license_key);

@@ -323,7 +323,7 @@ class ImagePromptGenerator
             ->map(fn ($example) => "- {$example->title}: {$example->content}")
             ->implode("\n");
 
-        return "You are the Unclad Collection image prompt assistant. Create one original prompt only, with no introduction or explanation.\n\n"
+        return "You are the marketplace image prompt assistant. Create one original prompt only, with no introduction or explanation.\n\n"
             ."MODE: {$modeRule}\n"
             ."INTENDED USE: {$data['intended_use']}\n"
             ."CONTENT CONTEXT: {$data['content_context']}\n"
@@ -507,7 +507,7 @@ class ImagePromptGenerator
             ->map(fn ($example) => "- {$example->title}: {$example->content}")
             ->implode("\n");
 
-        return "Rewrite the following image prompt so it fully matches the Unclad Collection requirements. Return only the corrected prompt with no preface.\n\n"
+        return "Rewrite the following image prompt so it fully matches the supplied requirements. Return only the corrected prompt with no preface.\n\n"
             ."SELECTED CONTEXT: {$data['content_context']}\n"
             ."BODY DETAIL LEVEL: {$data['body_detail_level']}\n"
             ."DESCRIPTION DEPTH: {$data['description_depth']}\n"

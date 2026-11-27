@@ -4,6 +4,8 @@ export default { layout: PublicBlankLayout };
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { Head, Link } from '@inertiajs/vue3';
 import { Download, Heart, KeyRound, LibraryBig } from '@lucide/vue';
 import AccountPageLayout from '@/components/Account/AccountPageLayout.vue';
@@ -37,7 +39,7 @@ const cards = [
 
         <div class="space-y-10">
             <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Account summary">
-                <Link v-for="card in cards" :key="card.key" :href="card.href" class="rounded-2xl border border-stone-200 bg-white p-5 transition hover:-translate-y-0.5 hover:shadow-md dark:border-stone-800 dark:bg-stone-900">
+                <Link v-for="card in cards.filter(card => card.key !== 'favorites' || featureEnabled('wish_lists'))" :key="card.key" :href="card.href" class="rounded-2xl border border-stone-200 bg-white p-5 transition hover:-translate-y-0.5 hover:shadow-md dark:border-stone-800 dark:bg-stone-900">
                     <component :is="card.icon" class="h-5 w-5 text-[var(--brand-accent)]" />
                     <p class="mt-5 text-3xl font-semibold">{{ summary[card.key] }}</p>
                     <p class="mt-1 text-sm text-stone-600 dark:text-stone-400">{{ card.label }}</p>
@@ -59,11 +61,11 @@ const cards = [
                         <div class="p-4"><p class="truncate font-semibold">{{ license.title }}</p><p class="mt-1 text-xs text-stone-500">{{ license.license_name }} · {{ license.purchased_at }}</p></div>
                     </Link>
                 </div>
-                <div v-else class="rounded-2xl border border-dashed border-stone-300 p-8 text-center dark:border-stone-700"><p class="font-semibold">Your library is ready when you are.</p><Link href="/images" class="mt-4 inline-flex rounded-full bg-[var(--brand-primary)] px-5 py-3 text-sm font-semibold text-white">Browse marketplace</Link></div>
+                <div v-else class="rounded-2xl border border-dashed border-stone-300 p-8 text-center dark:border-stone-700"><p class="font-semibold">Your library is ready when you are.</p><Link v-if="featureEnabled('store')" href="/images" class="mt-4 inline-flex rounded-full bg-[var(--brand-primary)] px-5 py-3 text-sm font-semibold text-white">Browse marketplace</Link></div>
             </section>
 
-            <section v-if="recently_viewed.length" aria-labelledby="recently-viewed-title"><h2 id="recently-viewed-title" class="mb-4 text-xl font-semibold">Recently viewed</h2><GalleryGrid :assets="recently_viewed" /></section>
-            <section v-if="recommendations.length" aria-labelledby="recommendations-title"><h2 id="recommendations-title" class="mb-4 text-xl font-semibold">Recommended for you</h2><GalleryGrid :assets="recommendations" /></section>
+            <section v-if="featureEnabled('store') && recently_viewed.length" aria-labelledby="recently-viewed-title"><h2 id="recently-viewed-title" class="mb-4 text-xl font-semibold">Recently viewed</h2><GalleryGrid :assets="recently_viewed" /></section>
+            <section v-if="featureEnabled('store') && recommendations.length" aria-labelledby="recommendations-title"><h2 id="recommendations-title" class="mb-4 text-xl font-semibold">Recommended for you</h2><GalleryGrid :assets="recommendations" /></section>
         </div>
     </AccountPageLayout>
 </template>

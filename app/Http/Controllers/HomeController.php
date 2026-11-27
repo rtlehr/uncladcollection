@@ -22,6 +22,8 @@ class HomeController extends Controller
 {
     public function index(): Response
     {
+        $features = app(\App\Services\MarketplaceFeatureService::class);
+        $storeEnabled = $features->enabled('store');
         $settings = public_site_settings();
         $homepageSettings = $settings['homepage'] ?? [];
 
@@ -45,44 +47,40 @@ class HomeController extends Controller
             ),
         );
 
-        $heroImage = $this->getHeroImage($heroImageId);
+        $heroImage = $storeEnabled ? $this->getHeroImage($heroImageId) : null;
 
         $heroAssetId = $this->integerSetting(
             Arr::get($homepageSettings, 'hero_asset_id'),
         );
 
-        $heroMedia = $this->getHeroMedia($heroAssetId);
+        $heroMedia = $storeEnabled ? $this->getHeroMedia($heroAssetId) : null;
 
-        $heroCampaign = MarketingCampaign::query()
+        $heroCampaign = $features->enabled('marketing') ? MarketingCampaign::query()
             ->current()
             ->orderBy('sort_order')
             ->latest()
-            ->first();
+            ->first() : null;
 
-        $featuredCollections = $this->getFeaturedCollections(
-            $featuredCollectionIds,
-        );
+        $featuredCollections = $storeEnabled ? $this->getFeaturedCollections($featuredCollectionIds) : [];
 
-        $featuredImages = $this->getFeaturedImages(
-            $featuredImageIds,
-        );
+        $featuredImages = $storeEnabled ? $this->getFeaturedImages($featuredImageIds) : [];
 
-        $latestArticles = $this->getLatestArticles();
+        $latestArticles = $features->enabled('blog') ? $this->getLatestArticles() : [];
 
-        $discoveryCollectionPlacements = app(DiscoveryCollectionPlacementService::class)
-            ->homepage(auth()->check());
+        $discoveryCollectionPlacements = $storeEnabled ? app(DiscoveryCollectionPlacementService::class)
+            ->homepage(auth()->check()) : [];
 
-        $recommendedAssets = auth()->check()
+        $recommendedAssets = $storeEnabled && auth()->check()
             ? app(PersonalizedRecommendationService::class)
                 ->forUser(auth()->user(), 12)
                 ->all()
             : [];
 
-        $trendingAssets = app(TrendingAssetService::class)
+        $trendingAssets = $storeEnabled ? app(TrendingAssetService::class)
             ->assets('week', 12)
-            ->all();
+            ->all() : [];
 
-        $homepageDiscoverySections = app(HomepageDiscoveryService::class)->compose(
+        $homepageDiscoverySections = $storeEnabled ? app(HomepageDiscoveryService::class)->compose(
             auth()->check(),
             [
                 'primary_collections' => $discoveryCollectionPlacements['homepage_primary'] ?? [],
@@ -91,7 +89,7 @@ class HomeController extends Controller
                 'featured_assets' => $featuredImages,
                 'secondary_collections' => $discoveryCollectionPlacements['homepage_secondary'] ?? [],
             ],
-        );
+        ) : [];
 
         return Inertia::render('Welcome', [
             'siteSettings' => $settings,

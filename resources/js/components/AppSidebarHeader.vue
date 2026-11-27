@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
+
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
@@ -34,7 +37,7 @@ withDefaults(
 
         <div class="flex items-center gap-2">
             <PageHelpPanel v-if="pageHelp" :help="pageHelp" />
-            <CartDropdown />
+            <CartDropdown v-if="featureEnabled('asset_licensing')" />
         </div>
     </header>
 </template>

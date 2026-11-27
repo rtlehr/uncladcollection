@@ -145,6 +145,11 @@ class AreaDashboardController extends Controller
 
     private function render(string $area, string $title, string $description, array $metrics, array $links, array $activity): Response
     {
+        $features = app(\App\Services\MarketplaceFeatureService::class);
+        $visible = fn (array $item): bool => $features->allowsPath(parse_url($item['href'], PHP_URL_PATH) ?: '/');
+        $links = array_values(array_filter($links, $visible));
+        $activity = array_values(array_filter($activity, $visible));
+
         return Inertia::render('Admin/Dashboards/Area', [
             'area' => $area,
             'title' => $title,

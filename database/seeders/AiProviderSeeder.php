@@ -14,7 +14,7 @@ class AiProviderSeeder extends Seeder
         $ollama = AiProvider::query()->firstOrCreate(['slug' => 'ollama'], [
             'name' => 'Current Ollama / Qwen',
             'driver' => 'ollama',
-            'base_url' => (string) config('ai-assets.providers.ollama.base_url', 'https://ai.uncladcollection.com'),
+            'base_url' => (string) config('ai-assets.providers.ollama.base_url', 'http://127.0.0.1:11434'),
             'api_key' => (string) config('ai-assets.providers.ollama.token'),
             'default_model' => (string) config('ai-assets.providers.ollama.model', 'qwen3-vl:8b'),
             'connect_timeout_seconds' => (int) config('ai-assets.providers.ollama.connect_timeout_seconds', 15),

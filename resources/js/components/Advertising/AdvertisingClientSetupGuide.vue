@@ -37,7 +37,7 @@ const steps: GuideStep[] = [
         instructions: [
             'Open the advertiser record and select Edit Advertiser.',
             'Find the Portal Members section.',
-            'Select an existing Unclad Collection user.',
+            'Select an existing user.',
             'Assign the appropriate portal role.',
             'Mark the primary owner when applicable.',
             'Save the advertiser.',

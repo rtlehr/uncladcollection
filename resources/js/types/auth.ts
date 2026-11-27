@@ -32,7 +32,11 @@ export type TwoFactorConfigContent = {
 
 export type Site = {
     name: string;
+    logo_icon_url?: string | null;
+    app_icon_url?: string | null;
+    terminology?: Record<string, string>;
     tagline?: string | null;
+    contact_email?: string | null;
     theme?: string | null;
 };
 

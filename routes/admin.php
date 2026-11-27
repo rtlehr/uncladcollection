@@ -243,6 +243,19 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             ->middleware('permission:manage_communications')
             ->name('communications.settings.update');
 
+        Route::get('/feature-management', [\App\Http\Controllers\Admin\MarketplaceFeatureController::class, 'index'])
+            ->middleware('permission:manage_site_settings')->name('feature-management.index');
+        Route::post('/feature-management/preset', [\App\Http\Controllers\Admin\MarketplaceFeatureController::class, 'applyPreset'])
+            ->middleware(['permission:manage_site_settings', 'block.impersonation'])->name('feature-management.preset');
+        Route::post('/feature-management/custom-presets', [\App\Http\Controllers\Admin\MarketplaceCustomPresetController::class, 'store'])
+            ->middleware(['permission:manage_site_settings', 'block.impersonation'])->name('feature-management.custom.store');
+        Route::put('/feature-management/custom-presets/{id}', [\App\Http\Controllers\Admin\MarketplaceCustomPresetController::class, 'update'])
+            ->whereNumber('id')->middleware(['permission:manage_site_settings', 'block.impersonation'])->name('feature-management.custom.update');
+        Route::delete('/feature-management/custom-presets/{id}', [\App\Http\Controllers\Admin\MarketplaceCustomPresetController::class, 'destroy'])
+            ->whereNumber('id')->middleware(['permission:manage_site_settings', 'block.impersonation'])->name('feature-management.custom.destroy');
+        Route::patch('/feature-management/{feature}', [\App\Http\Controllers\Admin\MarketplaceFeatureController::class, 'update'])
+            ->middleware(['permission:manage_site_settings', 'block.impersonation'])->name('feature-management.update');
+
         Route::get('/site-settings', [SiteSettingController::class, 'index'])
             ->middleware('permission:manage_site_settings')
             ->name('site-settings.index');

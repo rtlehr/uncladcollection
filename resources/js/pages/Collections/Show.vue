@@ -7,6 +7,8 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
 import { router } from '@inertiajs/vue3';
 import {
     computed,
@@ -159,7 +161,7 @@ function selectSuggestion(suggestion: PublicSearchSuggestion): void {
 
         :breadcrumbs="[
             { name: 'Home', url: '/' },
-            { name: 'Marketplace', url: '/images' },
+            { name: term('marketplace_name'), url: '/images' },
             { name: collection.name, url: `/collections/${collection.slug}` },
         ]"
 
@@ -222,7 +224,7 @@ function selectSuggestion(suggestion: PublicSearchSuggestion): void {
         >
             <div class="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
                 <h2 class="text-3xl font-semibold tracking-tight">
-                    Related Stories
+                    Related {{ term('blog_name') }}
                 </h2>
 
                 <div class="mt-8 grid gap-6 md:grid-cols-3">
@@ -241,7 +243,7 @@ function selectSuggestion(suggestion: PublicSearchSuggestion): void {
         >
             <div class="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
                 <h2 class="text-3xl font-semibold tracking-tight">
-                    Related Collections
+                    Related {{ term('collections_name') }}
                 </h2>
 
                 <div class="mt-8 grid gap-6 md:grid-cols-3">

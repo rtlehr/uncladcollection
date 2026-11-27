@@ -56,7 +56,7 @@ function formatNumber(value: number): string {
                 <p class="mt-5 max-w-xl text-base leading-8 text-white/72 sm:text-lg">
                     {{
                         collection.description
-                        || 'Explore this carefully curated selection from the Unclad Collection marketplace.'
+                        || 'Explore this carefully curated selection from our marketplace.'
                     }}
                 </p>
 

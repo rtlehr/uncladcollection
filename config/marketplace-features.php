@@ -1,0 +1,112 @@
+<?php
+
+return [
+    'store' => [
+        'label' => 'Marketplace / Store',
+        'description' => 'Public catalog, marketplace discovery, shopping cart and new purchases. Existing orders and downloads remain available.',
+        'paths' => ['images', 'images/*', 'assets/*', 'collections/*', 'cart', 'cart/*', 'checkout/*', 'sitemaps/images.xml', 'admin/assets-dashboard', 'admin/assets', 'admin/assets/*', 'admin/images', 'admin/images/*', 'admin/collections', 'admin/collections/*', 'admin/discovery/*', 'admin/license-types', 'admin/license-types/*'],
+        'exceptions' => ['images/*/download', 'checkout/success', 'checkout/cancel'],
+    ],
+    'wish_lists' => [
+        'label' => 'Wish Lists / Favorites',
+        'description' => 'Save assets, manage and share wish lists, and receive wish-list change notifications.',
+        'requires' => ['store'],
+        'paths' => ['favorites', 'account/favorites', 'account/wish-lists', 'account/wish-lists/*', 'account/wish-list-items/*', 'shared/wish-lists/*', 'assets/*/favorite', 'images/*/favorite'],
+        'exceptions' => [],
+    ],
+    'collections' => [
+        'label' => 'Collections',
+        'description' => 'Curated public collections, collection filters and promotional placements. Existing asset assignments are retained.',
+        'requires' => ['store'],
+        'paths' => ['collections', 'collections/*', 'admin/collections', 'admin/collections/*', 'admin/discovery/collections', 'admin/discovery/collections/*'],
+        'exceptions' => [],
+    ],
+    'asset_licensing' => [
+        'label' => 'Asset Licensing / Purchases',
+        'description' => 'License types, license offerings and new purchases. The current store requires licenses for purchases; browsing remains available when disabled. Existing licenses and payment callbacks are retained.',
+        'requires' => ['store'],
+        'paths' => ['cart', 'cart/*', 'checkout/*', 'admin/license-types', 'admin/license-types/*', 'admin/assets/*/offerings'],
+        'exceptions' => ['checkout/success', 'checkout/cancel'],
+    ],
+    'creative_studio' => [
+        'label' => 'Creative Studio / Image Editor',
+        'description' => 'Create, edit, upload and export designs. Saved projects are retained when disabled.',
+        'paths' => ['account/designs', 'account/designs/*', 'account/licenses/*/designs'],
+        'exceptions' => [],
+    ],
+    'blog' => [
+        'label' => 'Blog / Stories',
+        'description' => 'Public articles, comments, blog administration and article sitemap.',
+        'paths' => ['blog', 'blog/*', 'comments/*', 'admin/blog-dashboard', 'admin/blog-posts', 'admin/blog-posts/*', 'admin/comments', 'admin/comments/*', 'admin/comment-reports/*', 'admin/analytics/blog', 'admin/analytics/blog/*', 'sitemaps/articles.xml'],
+        'exceptions' => [],
+    ],
+    'advertising' => [
+        'label' => 'Advertising Platform',
+        'description' => 'Paid advertisements, advertiser portal, sponsorships, campaign delivery and advertising administration. Existing records and payment callbacks are retained.',
+        'paths' => ['ads', 'ads/*', 'advertiser', 'advertiser/*', 'admin/advertising-dashboard', 'admin/advertisers', 'admin/advertisers/*', 'admin/ad-campaigns', 'admin/ad-campaigns/*', 'admin/ad-placements', 'admin/ad-placements/*', 'admin/ad-inventory', 'admin/ad-inventory/*', 'admin/sponsorship-packages', 'admin/sponsorship-packages/*', 'admin/sponsorship-leads', 'admin/sponsorship-leads/*', 'admin/sponsorship-proposals', 'admin/sponsorship-proposals/*', 'admin/advertising-invoices', 'admin/advertising-invoices/*'],
+        'exceptions' => [],
+    ],
+    'marketing' => [
+        'label' => 'Marketing Tools',
+        'description' => 'Internal promotional campaigns, homepage campaign media and campaign tracking. Site branding and ordinary homepage settings remain available.',
+        'paths' => ['marketing-campaigns', 'marketing-campaigns/*', 'admin/marketing-dashboard', 'admin/marketing-campaigns', 'admin/marketing-campaigns/*', 'admin/analytics/campaigns', 'admin/analytics/campaigns/*'],
+        'exceptions' => [],
+    ],
+    'marketplace_intelligence' => [
+        'label' => 'Marketplace Intelligence / Analytics',
+        'description' => 'Executive reports, search intelligence and general analytics collection. Active advertising and marketing retain their own campaign tracking; existing records and operational accounting are preserved.',
+        'paths' => ['admin/analytics', 'admin/analytics/*', 'admin/discovery/search-intelligence', 'admin/discovery/search-intelligence/*'],
+        'exceptions' => [],
+    ],
+    'ai_integration' => [
+        'label' => 'AI Integration',
+        'description' => 'Master switch for AI providers and external AI requests. Existing provider settings are retained.',
+        'paths' => ['admin/ai-providers', 'admin/ai-providers/*', 'admin/ai-keyword-exclusions', 'admin/ai-keyword-exclusions/*'],
+        'exceptions' => [],
+    ],
+    'ai_image_analysis' => [
+        'label' => 'AI Image Analysis',
+        'description' => 'Generate and apply AI asset metadata suggestions. Manual asset editing remains available.',
+        'requires' => ['ai_integration', 'store'],
+        'paths' => ['admin/assets/*/ai-suggestions', 'admin/assets/*/ai-suggestions/*'],
+        'exceptions' => [],
+    ],
+    'ai_content_studio' => [
+        'label' => 'AI Content Studio',
+        'description' => 'AI prompt libraries, generation history and blog writing assistance. Manual blog editing remains available.',
+        'requires' => ['ai_integration'],
+        'paths' => ['admin/ai-content', 'admin/ai-content/*', 'admin/blog-posts/ai-assist', 'admin/blog-posts/ai-image-prompt', 'admin/blog-posts/ai-tags/*'],
+        'exceptions' => [],
+    ],
+    'support_tickets' => [
+        'label' => 'Support Tickets',
+        'description' => 'Public support requests, ticket management and ticket-backed contact forms. Existing tickets are retained.',
+        'paths' => ['support', 'support/*', 'admin/support', 'admin/support/*'],
+        'exceptions' => [],
+    ],
+    'page_help' => [
+        'label' => 'Page Help',
+        'description' => 'Contextual help panels and help administration.',
+        'paths' => ['admin/page-help', 'admin/page-help/*'],
+        'exceptions' => [],
+    ],
+    'customer_registration' => [
+        'label' => 'Customer Registration',
+        'description' => 'Public account registration. Existing account login and administrator user management remain available.',
+        'paths' => ['register'],
+        'exceptions' => [],
+    ],
+    'customer_notifications' => [
+        'label' => 'Optional Customer Notifications',
+        'description' => 'Optional recommendations and wish-list alerts. Transactional notifications, history and account security remain available.',
+        'paths' => ['account/wish-lists/*/notifications'],
+        'exceptions' => [],
+    ],
+    'ai_search_analysis' => [
+        'label' => 'AI Search Term Analysis',
+        'description' => 'AI suggestions for search terms and synonyms. Ordinary analytics and manual review remain available.',
+        'requires' => ['ai_integration', 'marketplace_intelligence', 'store'],
+        'paths' => ['admin/discovery/search-intelligence/*/analyze'],
+        'exceptions' => [],
+    ],
+];

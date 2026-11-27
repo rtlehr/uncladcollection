@@ -43,7 +43,7 @@ class HandleInertiaRequests extends Middleware
                         'role_names' => $user->roleNames(),
                         'permissions' => $user->allPermissionNames(),
                         'avatar_url' => $user->avatar_url,
-                        'has_advertiser_portal' => $user->advertiserMemberships()->where('is_active', true)->exists(),
+                        'has_advertiser_portal' => app(\App\Services\MarketplaceFeatureService::class)->enabled('advertising') && $user->advertiserMemberships()->where('is_active', true)->exists(),
                     ]
                     : null,
             ],
@@ -57,6 +57,8 @@ class HandleInertiaRequests extends Middleware
                 'generated_prompt' => fn () => $request->session()->get('generated_prompt'),
             ],
 
+            'features' => fn () => app(\App\Services\MarketplaceFeatureService::class)->all(),
+
             'site' => fn () => $this->sitePayload(),
 
             'seo' => fn () => $this->seoPayload(),
@@ -64,9 +66,9 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state')
                 || $request->cookie('sidebar_state') === 'true',
 
-            'cart' => fn () => $this->cartPayload($user?->id),
+            'cart' => fn () => app(\App\Services\MarketplaceFeatureService::class)->enabled('store') ? $this->cartPayload($user?->id) : ['count' => 0, 'items' => []],
 
-            'wish_lists' => fn () => $this->wishListPayload($user?->id),
+            'wish_lists' => fn () => app(\App\Services\MarketplaceFeatureService::class)->enabled('wish_lists') ? $this->wishListPayload($user?->id) : [],
 
             'notifications_summary' => fn () => $user ? [
                 'unread_count' => Schema::hasTable('notifications') ? $user->unreadNotifications()->count() : 0,
@@ -92,13 +94,14 @@ class HandleInertiaRequests extends Middleware
     private function sitePayload(): array
     {
         $settings = public_site_settings();
+        $logo = fn (...$keys) => collect($keys)->map(fn ($key) => data_get($settings, 'branding.'.$key))->first(fn ($value) => is_string($value) && trim($value) !== '');
 
         return [
-            'name' => data_get(
-                $settings,
-                'general.site_name',
-                'Unclad Collection',
-            ),
+            'name' => marketplace_site_name(),
+            'terminology' => collect(config('marketplace-terminology'))->mapWithKeys(function ($definition, $key) use ($settings) {
+                $value = data_get($settings, 'terminology.'.$key);
+                return [$key => is_string($value) && trim($value) !== '' ? trim($value) : $definition['default']];
+            })->all(),
             'tagline' => data_get(
                 $settings,
                 'general.site_tagline',
@@ -112,13 +115,13 @@ class HandleInertiaRequests extends Middleware
                 'branding.active_theme',
                 'professional',
             ),
-            'logo_url' => data_get($settings, 'branding.logo_horizontal', data_get($settings, 'branding.logo_full', data_get($settings, 'branding.site_logo'))),
-            'logo_full_url' => data_get($settings, 'branding.logo_full', data_get($settings, 'branding.site_logo')),
-            'logo_horizontal_url' => data_get($settings, 'branding.logo_horizontal', data_get($settings, 'branding.logo_full', data_get($settings, 'branding.site_logo'))),
-            'logo_icon_url' => data_get($settings, 'branding.logo_icon', data_get($settings, 'branding.logo_full', data_get($settings, 'branding.site_logo'))),
+            'logo_url' => $logo('logo_horizontal', 'logo_full', 'site_logo'),
+            'logo_full_url' => $logo('logo_full', 'site_logo'),
+            'logo_horizontal_url' => $logo('logo_horizontal', 'logo_full', 'site_logo'),
+            'logo_icon_url' => $logo('logo_icon', 'app_icon', 'logo_full', 'site_logo'),
             'logo_light_url' => data_get($settings, 'branding.logo_light'),
             'logo_dark_url' => data_get($settings, 'branding.logo_dark'),
-            'email_logo_url' => data_get($settings, 'branding.email_logo', data_get($settings, 'branding.logo_horizontal')),
+            'email_logo_url' => $logo('email_logo', 'logo_horizontal', 'logo_full', 'site_logo'),
             'app_icon_url' => data_get($settings, 'branding.app_icon'),
             'primary_color' => data_get(
                 $settings,
@@ -138,7 +141,7 @@ class HandleInertiaRequests extends Middleware
             'footer_text' => data_get(
                 $settings,
                 'branding.footer_text',
-                '© Unclad Collection. All rights reserved.',
+                '© '.marketplace_site_name().'. All rights reserved.',
             ),
             'social' => [
                 'facebook_url' => data_get(
@@ -169,6 +172,7 @@ class HandleInertiaRequests extends Middleware
     private function seoPayload(): array
     {
         $settings = public_site_settings();
+        $logo = fn (...$keys) => collect($keys)->map(fn ($key) => data_get($settings, 'branding.'.$key))->first(fn ($value) => is_string($value) && trim($value) !== '');
 
         $xUrl = data_get($settings, 'social.x_account_url');
         $xUsername = null;
@@ -203,13 +207,13 @@ class HandleInertiaRequests extends Middleware
                 data_get(
                     $settings,
                     'general.site_tagline',
-                    'Licensed imagery and thoughtful stories for the nudist community.',
+                    'Explore our website and discover what we offer.',
                 ),
             ),
             'default_image_url' => data_get(
                 $settings,
                 'seo.default_social_image',
-                data_get($settings, 'branding.social_image', data_get($settings, 'branding.logo_full', data_get($settings, 'branding.site_logo'))),
+                data_get($settings, 'branding.social_image', $logo('logo_full', 'site_logo')),
             ),
             'x_username' => $xUsername,
             'locale' => str_replace('-', '_', app()->getLocale()),
@@ -229,6 +233,9 @@ class HandleInertiaRequests extends Middleware
         PublicPage::query()->published()->orderBy('sort_order')->orderBy('title')
             ->get(['title', 'slug', 'page_type', 'navigation_label', 'navigation_locations'])
             ->each(function (PublicPage $page) use (&$result): void {
+                if ($page->page_type === PublicPage::TYPE_SUPPORT && ! app(\App\Services\MarketplaceFeatureService::class)->enabled('support_tickets')) {
+                    return;
+                }
                 foreach ($page->navigation_locations ?? [] as $location) {
                     if (array_key_exists($location, $result)) {
                         $result[$location][] = ['label'=>$page->navigationLabel(), 'href'=>$page->publicUrl()];

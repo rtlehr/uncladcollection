@@ -16,7 +16,8 @@ class AdminToolRegistry
         return collect($this->groups())
             ->map(function (array $group) use ($user): array {
                 $group['tools'] = collect($group['tools'])
-                    ->filter(fn (array $tool): bool => ! isset($tool['permission']) || $user->hasPermission($tool['permission']))
+                    ->filter(fn (array $tool): bool => (! isset($tool['permission']) || $user->hasPermission($tool['permission']))
+                        && app(MarketplaceFeatureService::class)->allowsPath($tool['href']))
                     ->values()
                     ->all();
 
@@ -108,6 +109,7 @@ class AdminToolRegistry
                     $this->tool('email-templates', 'Email Templates', 'Manage transactional and customer email content.', '/admin/communications/email-templates', 'Mail', 'manage_communications', ['communications','email','notification','verification','receipt']),
                     $this->tool('email-delivery-activity', 'Email Delivery Activity', 'Review sent, queued, and failed customer emails.', '/admin/communications/delivery-activity', 'Activity', 'manage_communications', ['communications','email','delivery','failure','retry']),
                     $this->tool('communication-settings', 'Communication Settings', 'Manage sender, reply-to, and test-recipient defaults.', '/admin/communications/settings', 'Settings2', 'manage_communications', ['communications','email','sender','reply-to']),
+                    $this->tool('feature-management', 'Feature Management', 'Enable or disable optional marketplace modules.', '/admin/feature-management', 'SlidersHorizontal', 'manage_site_settings', ['modules','features','switches','store','blog','studio']),
                     $this->tool('site-settings', 'Site Settings', 'Manage branding, contact, SEO, and site behavior.', '/admin/site-settings', 'Settings', 'manage_site_settings', ['branding','logo','SEO','configuration']),
                     $this->tool('configuration-templates', 'Configuration Templates', 'Manage reusable configuration presets.', '/admin/configuration-templates', 'SlidersHorizontal', 'manage_site_settings', ['template','preset']),
                     $this->tool('administration-dashboard', 'Administration Dashboard', 'Open system administration summaries.', '/admin/administration-dashboard', 'ShieldCheck', 'view_admin', ['system','admin']),

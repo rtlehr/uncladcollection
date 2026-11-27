@@ -4,6 +4,10 @@ export default { layout: PublicBlankLayout };
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Copy, LockKeyhole, Share2, Trash2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -120,7 +124,7 @@ return;
                 <div><button class="min-h-11 rounded-full bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white" :disabled="form.processing">Save changes</button></div>
             </form>
 
-            <form class="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900" @submit.prevent="updateNotifications">
+            <form v-if="featureEnabled('customer_notifications')" class="rounded-2xl border border-stone-200 bg-white p-5 dark:border-stone-800 dark:bg-stone-900" @submit.prevent="updateNotifications">
                 <div>
                     <h2 class="font-semibold">Wish-list notifications</h2>
                     <p class="mt-1 text-sm text-stone-500">Choose which meaningful changes you want to hear about for this list. Your global notification preferences still control email and in-app delivery.</p>
@@ -147,7 +151,7 @@ return;
             <div v-else class="rounded-3xl border border-dashed border-stone-300 px-6 py-16 text-center dark:border-stone-700">
                 <h2 class="text-xl font-semibold">This list is empty</h2>
                 <p class="mx-auto mt-2 max-w-md text-sm text-stone-500">Use the heart on any marketplace asset to save it to Favorites. Additional list-selection controls are available from your wish-list pages.</p>
-                <Link href="/images" class="mt-6 inline-flex min-h-11 items-center rounded-full bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white">Browse Marketplace</Link>
+                <Link href="/images" class="mt-6 inline-flex min-h-11 items-center rounded-full bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white">{{ term('browse_label') }}</Link>
             </div>
 
             <PublicPagination v-if="items.last_page > 1" :pagination="items" />

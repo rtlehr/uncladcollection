@@ -82,7 +82,7 @@ class CustomerAccountNotification extends Notification implements ShouldQueue
             $mail->line('This is an optional email. Unsubscribe from this category: '.$unsubscribeUrl);
         }
 
-        return $mail->line('You can manage your communication preferences from your Unclad Collection account.');
+        return $mail->line('You can manage your communication preferences from your '.marketplace_site_name().' account.');
     }
 
     private function createDeliveryLog(object $notifiable, string $subject): ?int

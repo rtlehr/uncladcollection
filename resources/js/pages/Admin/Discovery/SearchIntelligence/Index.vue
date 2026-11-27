@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+
 import { Head, router } from '@inertiajs/vue3';
 import { AlertCircle, Brain, CheckCircle2, LoaderCircle, RefreshCw, Search, Sparkles } from '@lucide/vue';
 import { reactive, ref } from 'vue';
@@ -7,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 const props = defineProps<{ filters: any; terms: any }>();
 const filters = reactive({ search: props.filters.search ?? '', status: props.filters.status ?? '', opportunity: props.filters.opportunity ?? false });
 const editing = ref<Record<number, { canonical_term: string; synonyms_text: string; status: string; is_content_opportunity: boolean }>>({});
@@ -92,7 +95,7 @@ state.status=status;
             <div v-if="row.variants.length" class="mt-3 text-sm"><span class="font-medium">Observed variants: </span><span class="text-muted-foreground">{{row.variants.map((v:any)=>`${v.term} (${v.count})`).join(', ')}}</span></div>
             <p v-if="row.mapping?.explanation" class="mt-3 rounded-lg bg-muted/50 p-3 text-sm">{{row.mapping.explanation}}</p>
           </div>
-          <Button variant="outline" :disabled="analyzingId !== null" @click="analyze(row.id)">
+          <Button v-if="featureEnabled('ai_search_analysis')" variant="outline" :disabled="analyzingId !== null" @click="analyze(row.id)">
             <LoaderCircle v-if="analyzingId === row.id" class="mr-2 h-4 w-4 animate-spin" />
             <Sparkles v-else class="mr-2 h-4 w-4"/>
             {{ analyzingId === row.id ? 'Analyzing with Qwen…' : (row.mapping ? 'Analyze again' : 'Analyze with Qwen') }}

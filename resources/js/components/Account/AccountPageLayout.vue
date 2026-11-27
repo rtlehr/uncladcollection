@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
+
 import { Link, usePage } from '@inertiajs/vue3';
 import { Bell, Heart, Images, LibraryBig, LockKeyhole, LifeBuoy, PackageSearch, ShieldCheck, UserRound } from '@lucide/vue';
 import { computed } from 'vue';
@@ -42,7 +45,7 @@ return currentUrl.value === href;
         <div class="mx-auto grid max-w-[1440px] gap-8 px-4 py-8 sm:px-8 lg:grid-cols-[230px_minmax(0,1fr)] lg:px-12 lg:py-12">
             <aside>
                 <nav class="flex gap-2 overflow-x-auto pb-2 lg:sticky lg:top-24 lg:flex-col" aria-label="Account navigation">
-                    <Link v-for="item in items" :key="item.href" :href="item.href"
+                    <Link v-for="item in items.filter(item => (item.href !== '/support/tickets' || featureEnabled('support_tickets')) && (item.href !== '/account/designs' || featureEnabled('creative_studio')) && (item.href !== '/account/wish-lists' || featureEnabled('wish_lists')))" :key="item.href" :href="item.href"
                         class="inline-flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition"
                         :class="active(item.href) ? 'bg-[var(--brand-primary)] text-white' : 'border border-stone-200 bg-white hover:bg-stone-100 dark:border-stone-800 dark:bg-stone-900 dark:hover:bg-stone-800'">
                         <component :is="item.icon" class="h-4 w-4" aria-hidden="true" />{{ item.label }}

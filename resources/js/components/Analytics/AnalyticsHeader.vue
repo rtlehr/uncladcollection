@@ -2,6 +2,8 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { Printer } from '@lucide/vue';
 import { computed } from 'vue';
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled } = useMarketplaceFeatures();
 import PageHeader from '@/Components/Shared/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 
@@ -31,6 +33,11 @@ const items = [
     { label: 'Operations', href: '/admin/analytics/operations', match: (url: string) => url.startsWith('/admin/analytics/operations') },
 ];
 
+const visibleItems = computed(() => items.filter(item =>
+    (item.href !== '/admin/analytics/campaigns' || enabled('marketing')) &&
+    (item.href !== '/admin/analytics/blog' || enabled('blog'))
+));
+
 const currentUrl = computed(() => page.url.split('?')[0].replace(/\/$/, '') || '/');
 const printReport = () => window.print();
 </script>
@@ -51,7 +58,7 @@ const printReport = () => window.print();
         <nav aria-label="Analytics reports" class="analytics-report-nav border-b">
             <div class="-mb-px flex gap-1 overflow-x-auto pb-px" role="list">
                 <Link
-                    v-for="item in items"
+                    v-for="item in visibleItems"
                     :key="item.href"
                     :href="item.href"
                     :aria-current="item.match(currentUrl) ? 'page' : undefined"

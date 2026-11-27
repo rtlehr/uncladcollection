@@ -1,0 +1,7 @@
+# Feature Management – Phase 1
+
+A per-installation feature registry and management screen. Run `php artisan migrate` before serving the updated code. The three implemented switches default to enabled (including existing sites). No seed required. Admin Command Center → Feature Management; requires `view_admin` and `manage_site_settings`. Changes are persisted and audited in dedicated tables; no content is deleted.
+
+Store gates public catalog/cart/new checkout and selected catalog administration; existing purchases, downloads, order fulfillment and Stripe webhook remain operational. Creative Studio gates account design routes including export endpoints. Blog gates public articles, comment endpoints, blog administration and article sitemap. Public header/footer and primary homepage sections respond to these switches. Other modules, cross-module links, custom navigation/campaign URLs, background job gating, analytics and complete branding are subsequent work. Existing queued work and historical fulfillment are not cancelled.
+
+Local verification: migrate the dev database, run `php artisan test --filter=MarketplaceFeatureManagementTest`, then `npm run build`. Test each switch individually and restore it. Verify a disabled route returns 404 even when logged in as admin. Do not push to hosting until the staging-specific tracked `.htaccess` configuration is reconciled and the compiled build is included according to your deployment workflow.

@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+
+const { enabled } = useMarketplaceFeatures();
+const advertisingEnabled = computed(() => enabled('advertising'));
+let loadVersion = 0;
+const mounted = ref(false);
 
 type AdPayload = {
     placement: { code: string; name: string; format: string; width?: number | null; height?: number | null };
@@ -17,7 +23,7 @@ function csrf(): string {
 }
 
 async function track(kind: 'impression' | 'click'): Promise<void> {
-    if (!ad.value || props.preview) {
+    if (!advertisingEnabled.value || !ad.value || props.preview) {
 return;
 }
 
@@ -29,6 +35,10 @@ return;
 }
 
 async function load(): Promise<void> {
+    const version = ++loadVersion;
+    ad.value = null;
+    if (!advertisingEnabled.value) { loading.value = false; return; }
+    loading.value = true;
     try {
         const response = await fetch(`/ads/placements/${encodeURIComponent(props.placement)}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
 
@@ -37,16 +47,20 @@ return;
 }
 
         if (response.ok) {
-            ad.value = await response.json();
+            const payload = await response.json();
+            if (version !== loadVersion || !advertisingEnabled.value) return;
+            ad.value = payload;
             await track('impression');
         }
+    } catch {
+        // Ads must never prevent the surrounding page from loading.
     } finally {
- loading.value = false; 
+ if (version === loadVersion) loading.value = false; 
 }
 }
 
 function openAd(): void {
-    if (!ad.value) {
+    if (!advertisingEnabled.value || !ad.value) {
 return;
 }
 
@@ -60,11 +74,14 @@ window.open(url, '_blank', 'noopener,noreferrer');
 }
 }
 
-onMounted(load);
+watch([mounted, advertisingEnabled, () => props.placement], () => {
+    if (mounted.value) void load();
+});
+onMounted(() => { mounted.value = true; });
 </script>
 
 <template>
-    <div v-if="ad" :class="rootClass" class="public-ad-placement" :data-placement="placement">
+    <div v-if="advertisingEnabled && ad" :class="rootClass" class="public-ad-placement" :data-placement="placement">
         <article class="relative overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-stone-800 dark:bg-stone-900">
             <button type="button" class="block w-full text-left" :aria-label="`Sponsored: ${ad.creative.alt_text}`" @click="openAd">
                 <video v-if="ad.creative.type === 'video'" :src="ad.creative.media_url" muted playsinline loop autoplay class="h-auto w-full object-cover" />
@@ -76,5 +93,5 @@ onMounted(load);
             </button>
         </article>
     </div>
-    <div v-else-if="loading && preview" :class="rootClass" class="rounded-2xl border border-dashed p-6 text-center text-sm text-stone-500">Loading advertisement…</div>
+    <div v-else-if="advertisingEnabled && loading && preview" :class="rootClass" class="rounded-2xl border border-dashed p-6 text-center text-sm text-stone-500">Loading advertisement…</div>
 </template>

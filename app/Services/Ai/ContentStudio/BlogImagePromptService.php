@@ -99,7 +99,7 @@ class BlogImagePromptService
             : '';
 
         return <<<PROMPT
-You are planning one detailed image for an Unclad Collection blog article. Return valid JSON only, with no markdown or commentary. Work directly and do not output reasoning. /no_think
+You are planning one detailed image for a blog article. Return valid JSON only, with no markdown or commentary. Work directly and do not output reasoning. /no_think
 
 IMAGE TYPE: {$data['image_type']}
 ARTICLE TITLE: {$data['title']}
@@ -200,7 +200,7 @@ PROMPT;
 
         return <<<PROMPT
 /no_think
-Write one section of a production-ready Unclad Collection image prompt. Return only finished prompt prose. Do not include a title, label, bullet list, markdown, explanation, analysis, or reasoning.
+Write one section of a production-ready marketplace image prompt. Return only finished prompt prose. Do not include a title, label, bullet list, markdown, explanation, analysis, or reasoning.
 
 ARTICLE TITLE: {$data['title']}
 IMAGE TYPE: {$data['image_type']}
@@ -248,7 +248,7 @@ PROMPT;
         $lengthRule = $this->lengthRule($data['description_depth']);
 
         return <<<PROMPT
-Write one polished, production-ready image prompt for Unclad Collection. Return only the prompt, with no title, labels, bullets, markdown, explanation, or reasoning. /no_think
+Write one polished, production-ready image prompt for this website. Return only the prompt, with no title, labels, bullets, markdown, explanation, or reasoning. /no_think
 
 ARTICLE TITLE: {$data['title']}
 IMAGE TYPE: {$data['image_type']}

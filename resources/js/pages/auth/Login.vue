@@ -8,6 +8,8 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { Form, Link } from '@inertiajs/vue3';
 import { ArrowRight, CheckCircle2, LockKeyhole, ShieldCheck } from '@lucide/vue';
 import InputError from '@/components/InputError.vue';
@@ -67,7 +69,7 @@ const accountBenefits = [
 <template>
     <PublicSeoHead
         title="Log in"
-        description="Log in to your Unclad Collection account to access favorites, purchases, licensed downloads, and account tools."
+        description="Log in to your account to access favorites, purchases, licensed downloads, and account tools."
         canonical-path="/login"
         noindex
     />
@@ -115,7 +117,7 @@ const accountBenefits = [
                             <p
                                 class="mt-5 max-w-xl text-lg leading-8 text-stone-600 dark:text-stone-300"
                             >
-                                Continue exploring Unclad Collection, access your
+                                Continue exploring our website, access your
                                 licensed downloads, and manage the content you
                                 have saved.
                             </p>
@@ -286,6 +288,7 @@ const accountBenefits = [
                         </Form>
 
                         <div
+                            v-if="featureEnabled('customer_registration')"
                             class="mt-7 border-t border-stone-200 pt-6 text-center dark:border-stone-800"
                         >
                             <p
@@ -307,7 +310,8 @@ const accountBenefits = [
         </section>
 
         <ContentSection
-            eyebrow="New to Unclad Collection?"
+            v-if="featureEnabled('customer_registration')"
+            eyebrow="New here?"
             title="Build your personal digital library"
             description="Create a free account to save favorites, purchase licensed files, and keep your downloads organized in one place."
             narrow

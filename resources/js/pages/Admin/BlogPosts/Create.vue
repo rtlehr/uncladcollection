@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AdminSectionNavigator from '@/components/admin/AdminSectionNavigator.vue';
@@ -115,14 +117,15 @@ continue;
     form.tag_names = merged;
 }
 
-const adminSections = [
+const { enabled: featureEnabled } = useMarketplaceFeatures();
+const adminSections = computed(() => [
     { id: 'blog-content', title: 'Content', description: 'Title, excerpt, and article body.', errorKeys: ['title', 'slug', 'excerpt', 'content'] },
     { id: 'blog-ai', title: 'AI Assistant', description: 'Review content, SEO, and image concepts.', errorKeys: [] },
     { id: 'blog-images', title: 'Images', description: 'Header and icon presentation.', errorKeys: ['header_image', 'icon_image'] },
     { id: 'blog-publishing', title: 'Publishing', description: 'Schedule, visibility, and comments.', errorKeys: ['status', 'published_at', 'expires_at', 'is_active'] },
     { id: 'blog-taxonomy', title: 'Categories & Keywords', description: 'Organize and connect the article.', errorKeys: ['category_ids', 'tag_names'] },
     { id: 'blog-seo', title: 'SEO', description: 'Search title and description.', errorKeys: ['seo_title', 'seo_description'] },
-];
+].filter(section => section.id !== 'blog-ai' || featureEnabled('ai_content_studio')));
 
 function submit() {
     form.post('/admin/blog-posts', {
@@ -186,6 +189,7 @@ function cancel() {
                 </FormSection>
 
                 <FormSection
+                    v-if="featureEnabled('ai_content_studio')"
                     v-show="activeSection === 'blog-ai'"
                     id="blog-ai"
                     class="scroll-mt-24"

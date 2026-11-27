@@ -19,6 +19,9 @@ class CustomerNotificationService
         if (! Schema::hasTable('notifications')) return;
 
         $definition = $this->categories->get($category);
+        if (! $definition['transactional'] && ! app(\App\Services\MarketplaceFeatureService::class)->enabled('customer_notifications')) {
+            return;
+        }
         $preference = Schema::hasTable('notification_preferences')
             ? NotificationPreference::query()->firstOrCreate(
                 ['user_id' => $user->id, 'category' => $category],
@@ -49,6 +52,9 @@ class CustomerNotificationService
         ?string $emailTemplateKey = null,
         array $emailTemplateData = [],
     ): bool {
+        if (! $this->categories->get($category)['transactional'] && ! app(\App\Services\MarketplaceFeatureService::class)->enabled('customer_notifications')) {
+            return false;
+        }
         if (! Schema::hasTable('notification_watch_events')) return false;
 
         $created = NotificationWatchEvent::query()->firstOrCreate(

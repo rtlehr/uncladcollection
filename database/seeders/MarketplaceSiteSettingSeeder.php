@@ -15,6 +15,8 @@ class MarketplaceSiteSettingSeeder extends SiteSettingSeeder
             'seo.default_meta_title' => $name,
             'seo.default_meta_description' => null,
             'homepage.hero_eyebrow' => 'Welcome',
+            'homepage.hero_primary_button_label' => null,
+            'homepage.hero_secondary_button_label' => null,
             'homepage.hero_title' => $name,
             'homepage.hero_description' => 'Explore our marketplace.',
             'homepage.statistics_heading' => 'Marketplace at a glance',

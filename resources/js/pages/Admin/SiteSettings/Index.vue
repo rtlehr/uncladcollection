@@ -6,9 +6,10 @@ import {
     Settings2,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import { homepageSections, normalizeHomepageOrder } from '@/lib/homepageLayout';
 
 import BrandingSettingsPanel from '@/components/admin/BrandingSettingsPanel.vue';
-import SiteSettingField from '@/Components/Admin/SiteSettingField.vue';
+import SiteSettingField from '@/components/admin/SiteSettingField.vue';
 import FormActions from '@/Components/Forms/FormActions.vue';
 import PageHeader from '@/Components/Shared/PageHeader.vue';
 
@@ -37,6 +38,11 @@ const groupDefinitions: Record<string, SettingsGroupDefinition> = {
         title: 'General',
         description:
             'Control the public site name, tagline, contact information, and other general identity settings.',
+    },
+
+    terminology: {
+        title: 'Website Terminology',
+        description: 'Choose public labels for your marketplace, items, creators, collections and articles. Blank values use neutral defaults. Custom homepage and campaign button labels take precedence.',
     },
 
     branding: {
@@ -120,6 +126,7 @@ const groupDefinitions: Record<string, SettingsGroupDefinition> = {
 
 const preferredGroupOrder = [
     'general',
+    'terminology',
     'branding',
     'theme',
     'homepage',
@@ -194,6 +201,55 @@ const activeGroupSettings = computed(() => {
     return props.settings[activeGroup.value] ?? [];
 });
 
+const homepageOrderSetting = computed(() => props.settings.homepage?.find(setting => setting.setting_key === 'section_order'));
+const homepageOrder = computed(() => normalizeHomepageOrder(homepageOrderSetting.value ? settingValue(homepageOrderSetting.value.id) : null));
+const visibleGroupSettings = computed(() => activeGroupSettings.value.filter(setting => setting.setting_key !== 'section_order' || activeGroup.value !== 'homepage'));
+
+type SettingSectionDefinition = { title: string; description: string; keys: string[] };
+const heroSections: SettingSectionDefinition[] = [
+    { title: 'Hero content', description: 'Control visibility and introductory text.', keys: ['show_hero', 'hero_eyebrow', 'hero_title', 'hero_description'] },
+    { title: 'Hero buttons', description: 'Configure the primary and secondary calls to action.', keys: ['hero_primary_button_label', 'hero_primary_button_url', 'hero_secondary_button_label', 'hero_secondary_button_url'] },
+    { title: 'Hero media and appearance', description: 'Choose media, sizing, positioning and text alignment.', keys: ['hero_asset_id', 'hero_image_id', 'hero_media_mode', 'hero_height', 'hero_media_position', 'hero_text_alignment', 'hero_overlay_opacity', 'hero_show_asset_caption'] },
+    { title: 'Hero video playback', description: 'Configure automatic playback and looping.', keys: ['hero_video_autoplay_first_visit', 'hero_mobile_autoplay', 'hero_video_loop'] },
+];
+const homepageSettingSections: SettingSectionDefinition[] = [
+    ...heroSections,
+    { title: 'Advertising', description: 'Control the homepage advertising placement.', keys: ['show_advertisement'] },
+    { title: 'Statistics', description: 'Show marketplace statistics and configure the heading.', keys: ['show_statistics', 'statistics_heading'] },
+    { title: 'About us', description: 'Configure the introductory About section.', keys: ['show_about', 'about_eyebrow', 'why_title', 'why_description'] },
+    ...[1, 2, 3, 4].map(number => ({ title: `About card ${number}`, description: 'Customize this informational card.', keys: [`about_card_${number}_title`, `about_card_${number}_description`] })),
+    { title: 'Featured collections', description: 'Configure the featured collections section.', keys: ['show_featured_collections', 'collections_eyebrow', 'collections_title', 'collections_description', 'featured_collection_ids'] },
+    { title: 'Marketplace discovery', description: 'Control the discovery area and featured images.', keys: ['show_discovery', 'show_featured_images', 'images_eyebrow', 'images_title', 'images_description', 'featured_image_ids'] },
+    { title: 'Latest articles', description: 'Configure the latest blog articles section.', keys: ['show_latest_articles', 'articles_eyebrow', 'articles_title', 'articles_description'] },
+    { title: 'Closing call to action', description: 'Configure the closing section and button.', keys: ['show_cta', 'cta_title', 'cta_description', 'cta_button_label'] },
+];
+const visibleSettingSections = computed(() => {
+    const settings = visibleGroupSettings.value;
+    const definitions = activeGroup.value === 'homepage' ? homepageSettingSections : activeGroup.value === 'hero' ? heroSections : [];
+    if (!definitions.length) return [{ title: '', description: '', settings }];
+    const assigned = new Set<number>();
+    const sections = definitions.map(definition => {
+        const members = definition.keys.flatMap(key => settings.filter(setting => setting.setting_key === key && !assigned.has(setting.id)));
+        members.forEach(setting => assigned.add(setting.id));
+        return { title: definition.title, description: definition.description, settings: members };
+    }).filter(section => section.settings.length > 0);
+    const remaining = settings.filter(setting => !assigned.has(setting.id));
+    if (remaining.length) sections.push({ title: 'Additional settings', description: 'Other settings for this area.', settings: remaining });
+    return sections;
+});
+
+function moveHomepageSection(index: number, direction: number) {
+    const setting = homepageOrderSetting.value;
+    const order = [...homepageOrder.value];
+    const target = index + direction;
+    if (!setting || target < 0 || target >= order.length) return;
+    [order[index], order[target]] = [order[target], order[index]];
+    updateSettingValue(setting.id, JSON.stringify(order));
+}
+function resetHomepageOrder() {
+    if (homepageOrderSetting.value) updateSettingValue(homepageOrderSetting.value.id, JSON.stringify(homepageSections.map(section => section.key)));
+}
+
 const activeGroupDefinition = computed(() => {
     return groupDefinition(activeGroup.value);
 });
@@ -234,14 +290,16 @@ function updateSettingValue(
         return;
     }
 
-    form.settings[index].setting_value = value;
+    form.settings = form.settings.map((setting, position) =>
+        position === index ? { ...setting, setting_value: value } : setting,
+    );
 }
 
 function settingError(
     settingId: number,
 ): string | undefined {
     return (
-        form.errors[`settings.${settingId}.setting_value`]
+        form.errors[`settings.${formValuesById.value.get(settingId)}.setting_value`]
         ?? form.errors[`settings.${settingId}`]
         ?? undefined
     );
@@ -273,12 +331,18 @@ function groupDirtyCount(groupName: string): number {
     }).length;
 }
 
+const hasUnsavedChanges = computed(() =>
+    orderedGroups.value.some((group) => groupDirtyCount(group) > 0)
+    || Object.values(form.branding_uploads).some((file) => file !== null)
+    || Object.values(form.branding_remove).some(Boolean),
+);
+
 function selectGroup(groupName: string): void {
     activeGroup.value = groupName as GroupName;
 }
 
 const brandingValues = computed<Record<number, string>>(() => Object.fromEntries(form.settings.map(item => [item.id, item.setting_value])));
-const brandingErrors = computed<Record<string, string | undefined>>(() => Object.fromEntries(Object.keys(form.branding_uploads).map(key => [key, form.errors[`branding_uploads.${key}`]])));
+const brandingErrors = computed<Record<string, string | undefined>>(() => Object.fromEntries([...Object.keys(form.branding_uploads).map(key => [key, form.errors[`branding_uploads.${key}`]]), ...form.settings.map((item, index) => [String(item.id), form.errors[`settings.${index}.setting_value`]])]));
 function updateBrandingUpload(key: string, file: File | null): void {
     form.branding_uploads = {
         ...form.branding_uploads,
@@ -294,10 +358,21 @@ function updateBrandingRemoval(key: string, value: boolean): void {
 }
 
 function submit(): void {
+    if (form.processing || !hasUnsavedChanges.value) return;
+
     form.post('/admin/site-settings', {
         forceFormData: true,
         preserveScroll: true,
 
+        onSuccess: () => {
+            form.settings = Object.values(props.settings).flat().map((setting) => ({
+                id: setting.id,
+                setting_value: setting.setting_value ?? '',
+            }));
+            form.branding_uploads = {};
+            form.branding_remove = {};
+            form.defaults();
+        },
         onError: () => {
             const groupWithError = orderedGroups.value.find(
                 (groupName) => groupHasError(groupName),
@@ -501,6 +576,19 @@ function submit(): void {
                         </header>
 
                         <div class="p-5 sm:p-7">
+                            <div v-if="activeGroup === 'homepage' && homepageOrderSetting" class="mb-8 space-y-3 rounded-lg border p-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h3 class="font-semibold">Homepage section order</h3>
+                                    <button type="button" class="rounded-md border px-3 py-1 text-sm" @click="resetHomepageOrder">Reset order</button>
+                                </div>
+                                <p class="text-sm text-muted-foreground">Hero and advertising remain at the top when enabled. Reorder the remaining sections, then save settings. Disabled features and empty sections are still hidden.</p>
+                                <div v-for="(key, index) in homepageOrder" :key="key" class="flex items-center gap-2 rounded-md border p-2">
+                                    <span class="flex-1 text-sm">{{ index + 1 }}. {{ homepageSections.find(section => section.key === key)?.label }}</span>
+                                    <button type="button" class="rounded border px-2 py-1 text-sm disabled:opacity-40" :disabled="index === 0" :aria-label="`Move ${key} up`" @click="moveHomepageSection(index, -1)">↑</button>
+                                    <button type="button" class="rounded border px-2 py-1 text-sm disabled:opacity-40" :disabled="index === homepageOrder.length - 1" :aria-label="`Move ${key} down`" @click="moveHomepageSection(index, 1)">↓</button>
+                                </div>
+                                <p v-if="settingError(homepageOrderSetting.id)" class="text-sm text-destructive">{{ settingError(homepageOrderSetting.id) }}</p>
+                            </div>
                             <BrandingSettingsPanel
                                 v-if="activeGroup === 'branding'"
                                 :settings="activeGroupSettings"
@@ -513,33 +601,38 @@ function submit(): void {
                                 @update:remove="updateBrandingRemoval"
                             />
 
-                            <div
-                                v-else-if="activeGroupSettings.length"
-                                class="grid gap-x-8 gap-y-7 xl:grid-cols-2"
-                            >
-                                <SiteSettingField
-                                    v-for="setting in activeGroupSettings"
-                                    :key="setting.id"
-                                    :setting="setting"
-                                    :model-value="
-                                        settingValue(setting.id)
-                                    "
-                                    :error="
-                                        settingError(setting.id)
-                                    "
-                                    :options="
-                                        setting.setting_key
-                                            === 'hero_asset_id'
-                                            ? heroAssetOptions
-                                            : undefined
-                                    "
-                                    @update:model-value="
-                                        updateSettingValue(
-                                            setting.id,
-                                            $event,
-                                        )
-                                    "
-                                />
+                            <div v-else-if="activeGroupSettings.length" class="space-y-6">
+                                <section v-for="section in visibleSettingSections" :key="section.title" :class="section.title ? 'rounded-xl border border-border' : ''">
+                                    <header v-if="section.title" class="rounded-t-xl border-b border-border bg-muted/30 px-4 py-3 sm:px-5">
+                                        <h3 class="font-semibold">{{ section.title }}</h3>
+                                        <p class="mt-1 text-sm text-muted-foreground">{{ section.description }}</p>
+                                    </header>
+                                    <div :class="['grid gap-x-8 gap-y-7 xl:grid-cols-2', section.title ? 'p-4 sm:p-5' : '']">
+                                        <SiteSettingField
+                                            v-for="setting in section.settings"
+                                            :key="setting.id"
+                                            :setting="setting"
+                                            :model-value="
+                                                settingValue(setting.id)
+                                            "
+                                            :error="
+                                                settingError(setting.id)
+                                            "
+                                            :options="
+                                                setting.setting_key
+                                                    === 'hero_asset_id'
+                                                    ? heroAssetOptions
+                                                    : undefined
+                                            "
+                                            @update:model-value="
+                                                updateSettingValue(
+                                                    setting.id,
+                                                    $event,
+                                                )
+                                            "
+                                        />
+                                    </div>
+                                </section>
                             </div>
 
                             <div
@@ -570,10 +663,9 @@ function submit(): void {
                 submit-label="Save Settings"
                 processing-label="Saving..."
                 :processing="form.processing"
-                :disabled="!form.isDirty"
+                :disabled="!hasUnsavedChanges"
                 :show-cancel="false"
                 sticky
-                @submit="submit"
             />
         </form>
     </div>

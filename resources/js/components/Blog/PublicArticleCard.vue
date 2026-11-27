@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSiteSettings as useBrandIdentity } from '@/composables/useSiteSettings';
+const brandIdentity = useBrandIdentity();
 import { Link } from '@inertiajs/vue3';
 import {
     ArrowRight,
@@ -120,7 +122,7 @@ withDefaults(
             <div class="mt-5 flex flex-col items-start gap-3 text-xs sm:mt-6 sm:flex-row sm:items-center sm:justify-between text-stone-500 dark:text-stone-400">
                 <div class="flex flex-wrap items-center gap-3">
                     <span class="font-medium text-stone-800 dark:text-stone-200">
-                        {{ post.author?.name ?? 'Unclad Collection' }}
+                        {{ post.author?.name ?? brandIdentity.siteName }}
                     </span>
 
                     <span>

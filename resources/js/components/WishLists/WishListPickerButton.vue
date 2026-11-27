@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { router, usePage } from '@inertiajs/vue3';
 import { ListPlus } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -29,7 +31,7 @@ return;
 </script>
 
 <template>
-    <div v-if="lists.length" class="relative">
+    <div v-if="featureEnabled('wish_lists') && lists.length" class="relative">
         <button type="button"
             class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             :aria-label="`Save ${assetTitle} to another wish list`"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref } from 'vue';
 import AdminSectionNavigator from '@/components/admin/AdminSectionNavigator.vue';
@@ -384,6 +385,7 @@ function reorderFiles(files: AdminAssetFile[]): void {
         })),
     }, { preserveScroll: true });
 }
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 </script>
 
 <template>
@@ -396,6 +398,7 @@ function reorderFiles(files: AdminAssetFile[]): void {
         />
 
         <AssetAiAssistant
+            v-if="featureEnabled('ai_image_analysis')"
             :asset-id="assetRecord.id"
             :enabled="assetRecord.ai_assistant_enabled ?? false"
             :current="assetRecord"
@@ -428,7 +431,7 @@ function reorderFiles(files: AdminAssetFile[]): void {
                     <div class="space-y-4">
                         <FormField label="Asset Type" for-id="asset_type"><select id="asset_type" v-model="form.asset_type" class="h-10 w-full rounded-md border bg-background px-3 text-sm"><option v-for="option in assetTypes" :key="option.value" :value="option.value">{{ option.label }}</option></select></FormField>
                         <FormField label="Status" for-id="status"><select id="status" v-model="form.status" class="h-10 w-full rounded-md border bg-background px-3 text-sm"><option v-for="option in statuses" :key="option.value" :value="option.value">{{ option.label }}</option></select></FormField>
-                        <FormField label="Collection" for-id="collection_id"><select id="collection_id" v-model="form.collection_id" class="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">No Collection</option><option v-for="collection in collections" :key="collection.id" :value="collection.id">{{ collection.name }}</option></select></FormField>
+                        <FormField v-if="featureEnabled('collections')" label="Collection" for-id="collection_id"><select id="collection_id" v-model="form.collection_id" class="h-10 w-full rounded-md border bg-background px-3 text-sm"><option value="">No Collection</option><option v-for="collection in collections" :key="collection.id" :value="collection.id">{{ collection.name }}</option></select></FormField>
                         <FormField label="Sort Order" for-id="sort_order"><Input id="sort_order" v-model="form.sort_order" type="number" min="0" /></FormField>
                         <label class="flex gap-2 text-sm"><input v-model="form.is_active" type="checkbox" /> Active</label>
                         <label class="flex gap-2 text-sm"><input v-model="form.is_featured" type="checkbox" /> Featured</label>
@@ -590,7 +593,7 @@ function reorderFiles(files: AdminAssetFile[]): void {
             </form>
         </FormSection>
 
-        <FormSection v-show="activeSection === 'asset-offerings'" id="asset-offerings" class="scroll-mt-24" title="License Offerings" description="Build customer packages, compare coverage, and review exactly what each license delivers.">
+        <FormSection v-if="featureEnabled('asset_licensing')" v-show="activeSection === 'asset-offerings'" id="asset-offerings" class="scroll-mt-24" title="License Offerings" description="Build customer packages, compare coverage, and review exactly what each license delivers.">
             <form class="space-y-6" @submit.prevent="saveOfferings">
                 <AssetOfferingMatrix
                     :files="assetRecord.files ?? []"

@@ -30,7 +30,7 @@ class SiteSettingController extends Controller
 
     public function index(): Response
     {
-        $groupOrder = ['general','branding','community','commerce','seo','email','social','homepage'];
+        $groupOrder = ['general','terminology','branding','community','commerce','seo','email','social','homepage'];
         $settings = SiteSetting::query()
             ->orderByRaw("FIELD(group_name, '".implode("','", $groupOrder)."')")
             ->orderBy('setting_key')->get()->groupBy('group_name');
@@ -57,8 +57,37 @@ class SiteSettingController extends Controller
         $validated = $request->validate($rules);
 
         DB::transaction(function () use ($request, $validated, $branding) {
-            foreach ($validated['settings'] as $settingData) {
-                SiteSetting::whereKey($settingData['id'])->update(['setting_value'=>$settingData['setting_value'] ?? null]);
+            foreach ($validated['settings'] as $index => $settingData) {
+                $setting = SiteSetting::findOrFail($settingData['id']);
+                $value = $settingData['setting_value'] ?? null;
+                if ($setting->group_name === 'homepage' && in_array($setting->setting_key, ['show_hero', 'show_advertisement', 'show_about', 'show_discovery', 'show_cta'], true)) {
+                    if (! in_array($value, [true, false, 'true', 'false', '1', '0', 1, 0], true)) {
+                        throw ValidationException::withMessages(["settings.{$index}.setting_value" => 'Choose enabled or disabled.']);
+                    }
+                    $value = filter_var($value, FILTER_VALIDATE_BOOLEAN) ? 'true' : 'false';
+                }
+                if ($setting->group_name === 'homepage' && $setting->setting_key === 'section_order') {
+                    $allowed = ['statistics', 'about', 'collections', 'discovery', 'articles', 'cta'];
+                    $order = is_string($value) ? json_decode($value, true) : null;
+                    if (! is_array($order) || ! array_is_list($order) || count($order) !== count($allowed)
+                        || count(array_filter($order, fn ($key) => is_string($key) && in_array($key, $allowed, true))) !== count($allowed)
+                        || count(array_unique($order)) !== count($allowed)) {
+                        throw ValidationException::withMessages(["settings.{$index}.setting_value" => 'Include each homepage section exactly once.']);
+                    }
+                    $value = json_encode($order);
+                }
+                if ($setting->group_name === 'terminology') {
+                    if ($value !== null && (! is_string($value) || mb_strlen($value) > 80 || preg_match('/[\x00-\x1F\x7F]/', $value))) {
+                        throw ValidationException::withMessages(["settings.{$index}.setting_value" => 'Use a single line of text, up to 80 characters.']);
+                    }
+                    $value = is_string($value) ? trim($value) : null;
+                }
+                if ($setting->group_name === 'branding' && in_array($setting->setting_key, ['primary_color', 'secondary_color', 'accent_color'], true)) {
+                    if ($value !== null && $value !== '' && (! is_string($value) || ! preg_match('/^#[0-9a-fA-F]{6}$/D', $value))) {
+                        throw ValidationException::withMessages(["settings.{$index}.setting_value" => 'Use a six-digit hexadecimal color, such as #123456.']);
+                    }
+                }
+                $setting->update(['setting_value' => $value]);
             }
 
             foreach (self::BRANDING_UPLOADS as $key => $_rules) {

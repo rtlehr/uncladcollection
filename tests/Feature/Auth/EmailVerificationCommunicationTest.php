@@ -22,11 +22,12 @@ it('sends the editable membership verification notification', function () {
 it('renders and sends the verification email through the communications template', function () {
     $user = User::factory()->unverified()->create();
 
+    config(['app.name' => 'Example Marketplace']);
     $notification = new VerifyMembershipEmail;
     $mail = $notification->toMail($user);
 
     expect($mail->subject)
-        ->toBe('Confirm your Unclad Collection membership')
+        ->toBe('Confirm your Example Marketplace membership')
         ->and($notification->deliveryLogId)->not->toBeNull();
 
     expect(EmailDeliveryLog::query()->find($notification->deliveryLogId))

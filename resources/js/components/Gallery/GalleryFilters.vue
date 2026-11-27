@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { SlidersHorizontal, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import type { GalleryOption, GallerySelectOption } from '@/types/gallery';
@@ -105,9 +109,9 @@ function selectValue(event: Event): string {
                     <option v-for="option in categories" :key="option.id" :value="String(option.id)">{{ option.name }}</option>
                 </select>
 
-                <label class="sr-only" for="filter-collection">Collection</label>
-                <select id="filter-collection" :value="collectionId" class="h-11 rounded-full border border-stone-300 bg-transparent px-4 text-sm dark:border-stone-700" @change="emit('update:collectionId', selectValue($event))">
-                    <option value="">All Collections</option>
+                <label v-if="featureEnabled('collections')" class="sr-only" for="filter-collection">Collection</label>
+                <select v-if="featureEnabled('collections')" id="filter-collection" :value="collectionId" class="h-11 rounded-full border border-stone-300 bg-transparent px-4 text-sm dark:border-stone-700" @change="emit('update:collectionId', selectValue($event))">
+                    <option value="">All {{ term('collections_name') }}</option>
                     <option v-for="option in collections" :key="option.id" :value="String(option.id)">{{ option.name }}</option>
                 </select>
 

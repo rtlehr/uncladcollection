@@ -33,15 +33,17 @@
             }
         </style>
 
-        <link rel="icon" href="{{ site_setting('branding.app_icon') ?: '/favicon.ico' }}" sizes="any">
-        <link rel="icon" type="image/png" sizes="32x32" href="/storage/site/branding/icons/favicon-32x32.png">
-        <link rel="apple-touch-icon" href="/storage/site/branding/icons/apple-touch-icon.png">
+        @php($appIcon = site_setting('branding.app_icon'))
+        <link rel="icon" href="{{ $appIcon ?: asset('marketplace-icon.svg') }}" sizes="any">
+        @if($appIcon)
+            <link rel="apple-touch-icon" href="{{ $appIcon }}">
+        @endif
 
         @fonts
 
         @vite(['resources/css/app.css', 'resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ marketplace_site_name() }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased" data-page-ready="false">

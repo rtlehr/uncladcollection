@@ -11,6 +11,7 @@ class EmailTemplateRenderer
 {
     public function render(string $key, array $data = []): RenderedEmailTemplate
     {
+        $data['site_name'] = marketplace_site_name();
         $definitions = config('communications.templates', []);
         $definition = is_array($definitions) ? ($definitions[$key] ?? null) : null;
         $template = Schema::hasTable('email_templates')

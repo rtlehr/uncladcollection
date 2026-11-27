@@ -85,7 +85,7 @@ const depthHelp = computed(() => ({
     <div class="space-y-6 p-6">
         <PageHeader
             title="AI Image Prompt Generator"
-            description="Create content-only, composition-aware, or full prompts from a short idea using the curated Unclad Collection prompt library."
+            description="Create content-only, composition-aware, or full prompts from a short idea using the curated prompt library."
         />
 
         <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
+
 import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import { BarChart3, BookOpen, Boxes, Building2, FileText, FolderGit2, ImageIcon, LayoutGrid, LifeBuoy, Megaphone, ShieldCheck } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
@@ -11,33 +15,40 @@ import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
 const { can } = useAuth();
-const authUser = (usePage().props as any).auth?.user;
+const page = usePage();
 
-const mainNavItems: NavItem[] = [
+const mainNavItems = computed<NavItem[]>(() => {
+const items: NavItem[] = [
     { title: 'Admin Command Center', href: '/admin', icon: LayoutGrid },
     { title: 'Public Website', href: '/', icon: ImageIcon },
 ];
 
-if (authUser?.has_advertiser_portal) {
-mainNavItems.push({ title: 'Advertiser Portal', href: '/advertiser', icon: Building2 });
+if (featureEnabled('advertising') && (page.props as any).auth?.user?.has_advertiser_portal) {
+items.push({ title: 'Advertiser Portal', href: '/advertiser', icon: Building2 });
 }
+return items;
+});
 
-const adminDashboardItems: NavItem[] = [];
+const adminDashboardItems = computed<NavItem[]>(() => {
+const items: NavItem[] = [];
 
 if (can('view_admin')) {
-    adminDashboardItems.push(
-        { title: 'Assets Dashboard', href: '/admin/assets-dashboard', icon: Boxes },
-        { title: 'Blog Dashboard', href: '/admin/blog-dashboard', icon: FileText },
-        { title: 'Advertising Dashboard', href: '/admin/advertising-dashboard', icon: Megaphone },
-        { title: 'Marketing Dashboard', href: '/admin/marketing-dashboard', icon: BarChart3 },
-        ...(can('view_support_tickets') ? [{ title: 'Support Dashboard', href: '/admin/support/dashboard', icon: LifeBuoy }] : []),
+    items.push(
+        ...(featureEnabled('store') ? [{ title: 'Assets Dashboard', href: '/admin/assets-dashboard', icon: Boxes }] : []),
+        ...(featureEnabled('blog') ? [{ title: 'Blog Dashboard', href: '/admin/blog-dashboard', icon: FileText }] : []),
+        ...(featureEnabled('advertising') ? [{ title: 'Advertising Dashboard', href: '/admin/advertising-dashboard', icon: Megaphone }] : []),
+        ...(featureEnabled('marketing') ? [{ title: 'Marketing Dashboard', href: '/admin/marketing-dashboard', icon: BarChart3 }] : []),
+        ...(featureEnabled('support_tickets') && can('view_support_tickets') ? [{ title: 'Support Dashboard', href: '/admin/support/dashboard', icon: LifeBuoy }] : []),
         { title: 'Administration Dashboard', href: '/admin/administration-dashboard', icon: ShieldCheck },
     );
 }
 
-if (can('view_reports')) {
-    adminDashboardItems.push({ title: 'Marketplace Intelligence', href: '/admin/analytics', icon: BarChart3 });
+if (can('view_reports') && featureEnabled('marketplace_intelligence')) {
+    items.push({ title: 'Marketplace Intelligence', href: '/admin/analytics', icon: BarChart3 });
 }
+
+return items;
+});
 
 const footerNavItems: NavItem[] = [
     { title: 'Repository', href: 'https://github.com/laravel/vue-starter-kit', icon: FolderGit2 },

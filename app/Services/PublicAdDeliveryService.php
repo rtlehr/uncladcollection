@@ -15,6 +15,10 @@ class PublicAdDeliveryService
 
     public function select(string $placementCode): ?array
     {
+        if (! app(MarketplaceFeatureService::class)->enabled('advertising')) {
+            return null;
+        }
+
         $placement = AdPlacement::query()
             ->where('code', $placementCode)
             ->where('is_active', true)

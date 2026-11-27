@@ -7,6 +7,8 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceTerminology } from '@/composables/useMarketplaceTerminology';
+const term = useMarketplaceTerminology();
 import { router } from '@inertiajs/vue3';
 import {
     computed,
@@ -171,7 +173,7 @@ function selectSuggestion(suggestion: PublicSearchSuggestion): void {
 
 <template>
     <PublicSeoHead
-        title="Stories"
+        :title="term('blog_name')"
         description="Read naturist experiences, practical guidance, advocacy, resort insights, and community perspectives."
         canonical-path="/blog"
         :robots="
@@ -186,7 +188,7 @@ function selectSuggestion(suggestion: PublicSearchSuggestion): void {
 
         :breadcrumbs="[
             { name: 'Home', url: '/' },
-            { name: 'Stories', url: '/blog' },
+            { name: term('blog_name'), url: '/blog' },
         ]"
 
     />

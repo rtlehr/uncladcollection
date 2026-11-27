@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ImageIcon, Monitor, Moon, Smartphone, Sun, Upload, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, reactive, watch } from 'vue';
+import SiteSettingField from '@/components/admin/SiteSettingField.vue';
 import type { SiteSetting } from '@/types/siteSetting';
 
 const props = defineProps<{
@@ -31,6 +32,7 @@ const assets = [
 
 const previewUrls = reactive<Record<string, string>>({});
 const byKey = computed(() => new Map(props.settings.map((setting) => [setting.setting_key, setting])));
+const appearance = computed(() => props.settings.filter(setting => ['primary_color', 'secondary_color', 'accent_color', 'footer_text'].includes(setting.setting_key)));
 const controls = computed(() => props.settings.filter((setting) => setting.setting_key.startsWith('watermark_') && setting.setting_key !== 'watermark_logo'));
 
 function setting(key: string): SiteSetting | undefined {
@@ -95,6 +97,13 @@ onBeforeUnmount(() => {
 
 <template>
     <div class="space-y-8">
+        <section class="rounded-xl border p-5">
+            <h3 class="text-lg font-semibold">Brand colors and footer</h3>
+            <p class="mt-1 text-sm text-muted-foreground">Customize the public website palette. Choose colors with sufficient text contrast.</p>
+            <div class="mt-5 grid gap-5 md:grid-cols-2">
+                <SiteSettingField v-for="item in appearance" :key="item.id" :setting="item" :model-value="values[item.id] || ''" :error="errors[String(item.id)]" @update:model-value="emit('update:value', item.id, $event)" />
+            </div>
+        </section>
         <section>
             <div class="mb-4">
                 <h3 class="text-lg font-semibold">Brand assets</h3>

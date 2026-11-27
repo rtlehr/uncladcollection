@@ -45,7 +45,7 @@ class WelcomeMembershipEmail extends Notification implements ShouldQueue
         return [
             'category' => 'account',
             'title' => 'Your membership is ready',
-            'message' => 'Your email address has been confirmed and your Unclad Collection membership is active.',
+            'message' => 'Your email address has been confirmed and your '.marketplace_site_name().' membership is active.',
             'action_url' => route('account.index'),
             'action_label' => 'Visit my account',
             'context' => ['event' => 'email_verified'],

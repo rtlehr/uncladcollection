@@ -18,6 +18,9 @@ class AiTextGateway
      */
     public function generate(string $feature, string $prompt, array $options = []): array
     {
+        if (! app(\App\Services\MarketplaceFeatureService::class)->enabled('ai_content_studio')) {
+            throw new RuntimeException('AI functionality is disabled for this installation.');
+        }
         $assignment = AiFeatureAssignment::query()->with(['primaryProvider', 'fallbackProvider'])->where('feature', $feature)->first();
 
         if (! $assignment || ! $assignment->primaryProvider) {
@@ -45,6 +48,9 @@ class AiTextGateway
     /** @return array<int,array{id:string,name:string}> */
     public function listModels(AiProvider $provider): array
     {
+        if (! app(\App\Services\MarketplaceFeatureService::class)->enabled('ai_integration')) {
+            throw new RuntimeException('AI functionality is disabled for this installation.');
+        }
         $provider->refresh();
         $base = rtrim($provider->base_url, '/');
         $request = Http::acceptJson()->connectTimeout($provider->connect_timeout_seconds)->timeout(min(60, $provider->timeout_seconds));
@@ -78,6 +84,9 @@ class AiTextGateway
     /** @param array<string,mixed> $options */
     private function send(AiProvider $provider, ?string $modelOverride, string $prompt, array $options): array
     {
+        if (! app(\App\Services\MarketplaceFeatureService::class)->enabled('ai_integration')) {
+            throw new RuntimeException('AI functionality is disabled for this installation.');
+        }
         if (! $provider->is_enabled) throw new RuntimeException("AI provider [{$provider->name}] is disabled.");
         $model = trim((string) ($modelOverride ?: $provider->default_model));
         if ($model === '') throw new RuntimeException("AI provider [{$provider->name}] has no model configured.");

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useSiteSettings as useBrandIdentity } from '@/composables/useSiteSettings';
+const brandIdentity = useBrandIdentity();
 import SidebarCard from '@/Components/Shared/SidebarCard.vue';
 import type { Author } from '@/types/blog';
 
@@ -11,7 +13,7 @@ defineProps<{
     <SidebarCard title="About the Author">
         <div>
             <div class="text-lg font-bold">
-                {{ author?.name ?? 'Unclad Collection' }}
+                {{ author?.name ?? brandIdentity.siteName }}
             </div>
 
             <div
@@ -24,7 +26,7 @@ defineProps<{
             <p class="mt-3 text-sm leading-6 text-muted-foreground">
                 {{
                     author?.author_bio
-                        ?? 'Contributor to Unclad Collection, sharing articles, photography, and resources for the nudist and naturist community.'
+                        ?? 'Contributor sharing articles and resources.'
                 }}
             </p>
 

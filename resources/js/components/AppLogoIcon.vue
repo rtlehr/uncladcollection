@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import type { SharedData } from '@/types/auth';
 import type { HTMLAttributes } from 'vue';
 
 defineOptions({
@@ -10,10 +13,13 @@ type Props = {
 };
 
 defineProps<Props>();
+const page = usePage<SharedData>();
+const iconUrl = computed(() => page.props.site?.logo_icon_url || page.props.site?.app_icon_url);
 </script>
 
 <template>
-    <svg
+    <img v-if="iconUrl" :src="iconUrl" alt="" :class="className" v-bind="$attrs" style="object-fit: contain" />
+    <svg v-else
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 40 42"
         :class="className"

@@ -23,7 +23,14 @@ class AnalyticsTracker
         ?string $sessionId = null,
         ?string $deduplicationKey = null,
     ): AnalyticsEvent {
-        if (! config('analytics.enabled', true) || $this->isExcludedBot()) {
+        $features = app(\App\Services\MarketplaceFeatureService::class);
+        $feature = match ($event) {
+            AnalyticsEventName::AdvertisingImpression, AnalyticsEventName::AdvertisingClicked => 'advertising',
+            AnalyticsEventName::CampaignViewed, AnalyticsEventName::CampaignClicked => 'marketing',
+            default => 'marketplace_intelligence',
+        };
+
+        if (! $features->enabled($feature) || ! config('analytics.enabled', true) || $this->isExcludedBot()) {
             return new AnalyticsEvent([
                 'event_uuid' => (string) Str::uuid(),
                 'event_name' => $event,

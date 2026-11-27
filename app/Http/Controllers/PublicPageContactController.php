@@ -14,6 +14,7 @@ class PublicPageContactController extends Controller
 {
     public function __invoke(Request $request, PublicPage $publicPage, SupportTicketService $tickets): RedirectResponse
     {
+        abort_unless(app(\App\Services\MarketplaceFeatureService::class)->enabled('support_tickets'), 404);
         abort_unless($publicPage->isPublished() && $publicPage->page_type === PublicPage::TYPE_CONTACT, 404);
         $data=$request->validate(['name'=>['required','string','max:120'],'email'=>['required','email:rfc','max:255'],'subject'=>['required','string','max:180'],'topic'=>['nullable','string','max:120'],'message'=>['required','string','max:10000']]);
         $category=SupportTicketCategory::query()->where('slug','general-question')->where('is_active',true)->first();

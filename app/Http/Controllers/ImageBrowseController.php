@@ -43,7 +43,7 @@ class ImageBrowseController extends Controller
             'search' => trim((string) ($validated['search'] ?? '')),
             'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
             'tag_id' => isset($validated['tag_id']) ? (int) $validated['tag_id'] : null,
-            'collection_id' => isset($validated['collection_id']) ? (int) $validated['collection_id'] : null,
+            'collection_id' => app(\App\Services\MarketplaceFeatureService::class)->enabled('collections') && isset($validated['collection_id']) ? (int) $validated['collection_id'] : null,
             'ai_generated' => (string) ($validated['ai_generated'] ?? ''),
             'asset_type' => (string) ($validated['asset_type'] ?? ''),
             'format' => strtolower((string) ($validated['format'] ?? '')),
@@ -100,7 +100,7 @@ class ImageBrowseController extends Controller
 
         return Inertia::render('Images/Index', [
             'assets' => $assets,
-            'collections' => Collection::query()
+            'collections' => ! app(\App\Services\MarketplaceFeatureService::class)->enabled('collections') ? [] : Collection::query()
                 ->where('is_active', true)
                 ->orderBy('sort_order')
                 ->orderBy('name')

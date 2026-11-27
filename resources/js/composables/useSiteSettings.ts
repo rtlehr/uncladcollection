@@ -5,13 +5,9 @@ export function useSiteSettings() {
     const page = usePage<SharedData>()
 
     return {
-        siteName:
-            page.props.site?.name ?? 'Unclad Collection',
-
-        tagline:
-            page.props.site?.tagline ?? '',
-
-        theme:
-            page.props.site?.theme ?? 'professional',
+        get siteName() { return page.props.site?.name || 'Marketplace Platform' },
+        get tagline() { return page.props.site?.tagline ?? '' },
+        get theme() { return page.props.site?.theme ?? 'professional' },
+        get contactEmail() { return page.props.site?.contact_email ?? '' },
     }
 }

@@ -15,3 +15,17 @@ if (! function_exists('public_site_settings')) {
         return app(SiteSettingService::class)->public();
     }
 }
+
+if (! function_exists('marketplace_site_name')) {
+    function marketplace_site_name(): string
+    {
+        $fallback = trim((string) config('app.name', 'Marketplace Platform'));
+        $fallback = $fallback !== '' ? $fallback : 'Marketplace Platform';
+        if (! \Illuminate\Support\Facades\Schema::hasTable('site_settings')) {
+            return $fallback;
+        }
+        $name = trim((string) site_setting('general.site_name', $fallback));
+
+        return $name !== '' ? $name : $fallback;
+    }
+}

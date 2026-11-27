@@ -66,7 +66,7 @@ const membershipBenefits = [
 <template>
     <PublicSeoHead
         title="Create an account"
-        description="Create an Unclad Collection account to save favorites, purchase licensed downloads, and participate in the community."
+        description="Create an account to save favorites, purchase licensed downloads, and participate in the community."
         canonical-path="/register"
         noindex
     />
@@ -175,7 +175,7 @@ const membershipBenefits = [
                                 class="mt-2 text-sm leading-6 text-stone-600 dark:text-stone-400"
                             >
                                 Enter your information below to create your
-                                Unclad Collection account.
+                                website account.
                             </p>
                         </div>
 

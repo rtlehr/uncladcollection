@@ -7,6 +7,8 @@ export default {
 </script>
 
 <script setup lang="ts">
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, ChevronRight, FolderOpen, Heart, ShieldCheck } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -110,13 +112,13 @@ return;
                 </Link>
                 <ChevronRight class="h-3.5 w-3.5 shrink-0 text-stone-300 dark:text-stone-700" />
                 <Link
-                    v-if="asset.collection"
+                    v-if="featureEnabled('collections') && asset.collection"
                     :href="`/collections/${asset.collection.slug}`"
                     class="shrink-0 transition hover:text-[var(--brand-accent)]"
                 >
                     {{ asset.collection.name }}
                 </Link>
-                <ChevronRight v-if="asset.collection" class="h-3.5 w-3.5 shrink-0 text-stone-300 dark:text-stone-700" />
+                <ChevronRight v-if="featureEnabled('collections') && asset.collection" class="h-3.5 w-3.5 shrink-0 text-stone-300 dark:text-stone-700" />
                 <span class="truncate text-stone-700 dark:text-stone-300">{{ asset.title }}</span>
             </div>
         </div>
@@ -144,7 +146,7 @@ return;
                 <aside class="xl:sticky xl:top-24">
                     <div class="rounded-[2rem] border border-stone-200 bg-white p-6 shadow-[0_24px_70px_-45px_rgba(28,25,23,0.6)] sm:p-7 dark:border-stone-800 dark:bg-stone-900">
                         <Link
-                            v-if="asset.collection"
+                            v-if="featureEnabled('collections') && asset.collection"
                             :href="`/collections/${asset.collection.slug}`"
                             class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--brand-accent)]"
                         >
@@ -177,7 +179,7 @@ return;
                         </p>
 
                         <button
-                            v-if="asset.is_favoritable"
+                            v-if="featureEnabled('wish_lists') && asset.is_favoritable"
                             type="button"
                             class="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 transition hover:border-[var(--brand-accent)] hover:text-[var(--brand-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-accent)] focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
                             :aria-label="favoriteState ? `Remove ${asset.title} from favorites` : `Add ${asset.title} to favorites`"
@@ -213,7 +215,7 @@ return;
                             />
                         </div>
 
-                        <div class="mt-6 border-t border-stone-100 pt-6 dark:border-stone-800">
+                        <div v-if="featureEnabled('asset_licensing')" class="mt-6 border-t border-stone-100 pt-6 dark:border-stone-800">
                             <AssetPurchaseSummaryCard
                                 :offerings="offerings"
                                 :formats="asset.formats"
@@ -221,7 +223,7 @@ return;
                             />
                         </div>
 
-                        <div class="mt-5 flex items-start gap-3 rounded-2xl bg-stone-50 px-4 py-3 text-xs leading-5 text-stone-600 dark:bg-stone-800/70 dark:text-stone-300">
+                        <div v-if="featureEnabled('asset_licensing')" class="mt-5 flex items-start gap-3 rounded-2xl bg-stone-50 px-4 py-3 text-xs leading-5 text-stone-600 dark:bg-stone-800/70 dark:text-stone-300">
                             <ShieldCheck class="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-accent)]" />
                             Choose the license and files that fit your project. Your purchase history keeps the details available after checkout.
                         </div>
@@ -229,7 +231,7 @@ return;
                 </aside>
             </section>
 
-            <section class="mt-14 rounded-[2rem] border border-stone-200 bg-stone-50/60 p-5 sm:p-8 dark:border-stone-800 dark:bg-stone-900/40">
+            <section v-if="featureEnabled('asset_licensing')" class="mt-14 rounded-[2rem] border border-stone-200 bg-stone-50/60 p-5 sm:p-8 dark:border-stone-800 dark:bg-stone-900/40">
                 <MarketplaceSectionHeader
                     eyebrow="Configure your purchase"
                     title="Choose the right package"
