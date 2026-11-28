@@ -25,7 +25,7 @@ class PublicPageController extends Controller
         $this->authorize('viewAny', PublicPage::class);
         $pages = PublicPage::query()->when($request->string('search')->toString(), fn ($q,$s) => $q->where(fn($x)=>$x->where('title','like',"%{$s}%")->orWhere('slug','like',"%{$s}%")))
             ->when($request->string('status')->toString(), fn ($q,$s) => $q->where('status',$s))->orderBy('sort_order')->orderBy('title')->paginate(20)->withQueryString();
-        return Inertia::render('Admin/PublicPages/Index', ['pages'=>$pages,'filters'=>$request->only(['search','status'])]);
+        return Inertia::render('Admin/PublicPages/Index', ['pages'=>$pages,'homepageId'=>app(\App\Services\Cms\HomepageSelection::class)->selectedId(),'filters'=>$request->only(['search','status'])]);
     }
 
     public function create(): Response { $this->authorize('create', PublicPage::class); return Inertia::render('Admin/PublicPages/Create', $this->options()); }
@@ -44,14 +44,26 @@ class PublicPageController extends Controller
     public function edit(PublicPage $publicPage): Response
     {
         $this->authorize('update',$publicPage); $publicPage->load('faqItems');
-        return Inertia::render('Admin/PublicPages/Edit', [...$this->options(), 'publicPage'=>$publicPage]);
+        return Inertia::render('Admin/PublicPages/Edit', [...$this->options(), 'publicPage'=>$publicPage, 'cmsManaged'=>$publicPage->cmsVersions()->where('state', \App\Models\CmsPageVersion::PUBLISHED)->exists()]);
     }
 
     public function update(UpdatePublicPageRequest $request, PublicPage $publicPage): RedirectResponse
     {
         $data=$request->validated(); $this->assertPublishPermission($request,$data['status']);
         DB::transaction(function () use ($request,$data,$publicPage): void {
-            $pageData=$this->pageData($request,$data,$publicPage); $pageData['updated_by_user_id']=Auth::id(); $publicPage->update($pageData);
+            $publicPage = PublicPage::query()->lockForUpdate()->findOrFail($publicPage->id);
+            $cmsManaged = $publicPage->cmsVersions()->where('state', \App\Models\CmsPageVersion::PUBLISHED)->exists();
+            if ($cmsManaged) {
+                // Builder owns publication state once a CMS snapshot has been published.
+                $data['status'] = $publicPage->status;
+                $data['page_type'] = $publicPage->page_type;
+                $data['published_at'] = $publicPage->published_at;
+            }
+            $pageData=$this->pageData($request,$data,$publicPage);
+            if ($cmsManaged) {
+                $pageData['is_active'] = $publicPage->is_active;
+            }
+            $pageData['updated_by_user_id']=Auth::id(); $publicPage->update($pageData);
             $this->saveMedia($request,$publicPage,$data); $this->syncFaqs($publicPage,$data['faq_items']??[]);
         });
         $this->activity->log(action:'updated',subject:$publicPage,description:'Updated public page.');
@@ -60,7 +72,13 @@ class PublicPageController extends Controller
 
     public function destroy(PublicPage $publicPage): RedirectResponse
     {
-        $this->authorize('delete',$publicPage); $this->media->deleteDirectory($publicPage); $publicPage->delete();
+        $this->authorize('delete',$publicPage);
+        DB::transaction(function () use ($publicPage) {
+            $locked = PublicPage::query()->lockForUpdate()->findOrFail($publicPage->id);
+            app(\App\Services\Cms\HomepageSelection::class)->assertNotActive($locked, 'homepage');
+            $this->media->deleteDirectory($locked);
+            $locked->delete();
+        });
         $this->activity->deleted(subject:$publicPage,description:'Deleted public page.');
         return redirect()->route('admin.public-pages.index')->with('success','Public page deleted.');
     }

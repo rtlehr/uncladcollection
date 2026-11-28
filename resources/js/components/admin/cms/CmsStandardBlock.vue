@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import CmsRichText from './CmsRichText.vue';
-const props = defineProps<{ type: string; settings: Record<string, string | number | null> }>();
+import CmsHomepageBlock from './CmsHomepageBlock.vue';
+import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
+const props = defineProps<{ type: string; settings: Record<string, string | number | null>; interactive?: boolean }>();
 const str = (key: string) => String(props.settings[key] ?? '');
 const alignment = computed(() => (['left','center','right'].includes(str('align')) ? str('align') : 'left') as 'left'|'center'|'right');
 const media = computed(() => /^(https:\/\/[^\s\\]+|\/(?!\/)[^\s\\]*)$/i.test(str('src')) ? str('src') : '');
 const imageWidth = computed(() => `${Math.max(10,Math.min(100, Number(props.settings.width)||100))}%`);
+const {enabled}=useMarketplaceFeatures();
+const heroLinks=computed(()=>['primary','secondary'].filter(k=>{const feature=str(k+'_feature');return str(k+'_label') && /^(https:\/\/[^\s\\]+|\/(?!\/)[^\s\\]*)$/i.test(str(k+'_url')) && (feature==='store'||feature==='blog'?enabled(feature):true); }));
 const heroHeight = computed(() => `${Math.max(120,Math.min(800, Number(props.settings.height)||320))}px`);
 </script>
 <template>
@@ -25,7 +29,15 @@ const heroHeight = computed(() => `${Math.max(120,Math.min(800, Number(props.set
     </div>
     <div v-else-if="type==='hero'" class="relative flex flex-col justify-center overflow-hidden rounded bg-primary p-5 text-primary-foreground" :style="{minHeight:heroHeight,textAlign:alignment}">
         <img v-if="media" :src="media" alt="" class="absolute inset-0 h-full w-full object-cover opacity-30" loading="lazy" referrerpolicy="no-referrer" />
-        <div class="relative space-y-2"><h2 class="text-2xl font-semibold break-words">{{ str('title') }}</h2><p class="whitespace-pre-wrap break-words">{{ str('description') }}</p></div>
+        <div class="relative mx-auto w-full max-w-[1200px] space-y-5 px-2 py-8 sm:px-8">
+            <p v-if="str('eyebrow')" class="text-sm font-semibold uppercase tracking-wider">{{ str('eyebrow') }}</p>
+            <h2 class="break-words font-semibold leading-tight" style="font-size:clamp(2rem,4vw,3.75rem)">{{ str('title') }}</h2>
+            <p class="whitespace-pre-wrap break-words text-lg">{{ str('description') }}</p>
+            <CmsHomepageBlock v-if="Number(settings.show_search)===1 && enabled('store')" type="marketplace_search" :settings="{}" :interactive="interactive" />
+            <div v-if="heroLinks.length" class="flex flex-wrap gap-3" :class="alignment==='center'?'justify-center':alignment==='right'?'justify-end':'justify-start'">
+                <component v-for="key in heroLinks" :key="key" :is="interactive?'a':'span'" :href="interactive?str(key+'_url'):undefined" class="rounded-full px-5 py-3 text-sm font-semibold" :class="key==='primary'?'bg-white text-stone-950':'border border-current'">{{ str(key+'_label') }}</component>
+            </div>
+        </div>
     </div>
     <div v-else-if="type==='card' || type==='call_to_action'" class="space-y-2 rounded border p-4" :style="{textAlign:alignment}">
         <img v-if="type==='card' && media" :src="media" alt="" class="inline-block max-w-full rounded" loading="lazy" referrerpolicy="no-referrer" />

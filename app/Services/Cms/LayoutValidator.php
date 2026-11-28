@@ -16,15 +16,19 @@ class LayoutValidator
             'layout' => ['required', 'array:schema_version,sections'],
             'layout.schema_version' => ['required', 'integer', 'in:1'],
             'layout.sections' => ['present', 'array', 'list', 'max:50'],
-            'layout.sections.*' => ['required', 'array:id,columns,style,responsive'],
+            'layout.sections.*' => ['required', 'array:id,columns,style,responsive,style_preset_id,shared_section_id'],
+            'layout.sections.*.shared_section_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'layout.sections.*.id' => ['required', 'uuid'],
+            'layout.sections.*.style_preset_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'layout.sections.*.columns' => ['required', 'array', 'list', 'min:1', 'max:4'],
-            'layout.sections.*.columns.*' => ['required', 'array:id,width,blocks,style,responsive'],
+            'layout.sections.*.columns.*' => ['required', 'array:id,width,blocks,style,responsive,style_preset_id'],
             'layout.sections.*.columns.*.id' => ['required', 'uuid'],
+            'layout.sections.*.columns.*.style_preset_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'layout.sections.*.columns.*.width' => ['required', 'integer', 'between:1,100'],
             'layout.sections.*.columns.*.blocks' => ['present', 'array', 'list', 'max:50'],
-            'layout.sections.*.columns.*.blocks.*' => ['required', 'array:id,type,settings,style,responsive'],
+            'layout.sections.*.columns.*.blocks.*' => ['required', 'array:id,type,settings,style,responsive,style_preset_id'],
             'layout.sections.*.columns.*.blocks.*.id' => ['required', 'uuid'],
+            'layout.sections.*.columns.*.blocks.*.style_preset_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'layout.sections.*.columns.*.blocks.*.type' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys($definitions))],
             'layout.sections.*.columns.*.blocks.*.settings' => ['present', 'array'],
         ])->validate();
@@ -79,6 +83,6 @@ class LayoutValidator
                 }
             }
         }
-        return $layout;
+        return app(LinkedStyleService::class)->resolve($layout, true);
     }
 }

@@ -40,7 +40,7 @@ export function cmsStyle(style?: CmsStyle): CSSProperties {
 export type CmsDevice = 'desktop' | 'tablet' | 'mobile';
 export type CmsDeviceOverride = { style?: CmsStyle; hidden?: boolean; columns?: 'row' | 'stack'; widths?: number[] };
 export type CmsResponsive = Partial<Record<CmsDevice, CmsDeviceOverride>>;
-export type CmsDesignNode = { style?: CmsStyle; responsive?: CmsResponsive };
+export type CmsDesignNode = { style_preset_id?: number; style?: CmsStyle; responsive?: CmsResponsive };
 // Tablet and mobile each inherit the desktop base, not one another.
 export function effectiveCmsStyle(node: CmsDesignNode, device: CmsDevice): CmsStyle {
     return { ...node.style, ...(device === 'desktop' ? {} : node.responsive?.[device]?.style) };
@@ -62,4 +62,14 @@ export function cmsLayoutAlignment(style: CmsStyle, scope: 'section' | 'column' 
     const vertical = align('verticalAlign');
     if (scope === 'section') return { alignItems: vertical, justifyItems: horizontal } as CSSProperties;
     return { alignItems: horizontal, justifyContent: vertical === 'stretch' ? 'start' : vertical } as CSSProperties;
+}
+
+// Keep the section background separate from its content width.
+export function cmsSectionOuter(style: CmsStyle): CSSProperties {
+    const mode = style.sectionWidth ?? 'contained';
+    const width = Number(style.contentMaxWidth ?? 1200);
+    return { ...cmsStyle(style), width:'100%', boxSizing:'border-box', ...(mode === 'contained' ? {maxWidth:`${Number(style.maxWidth ?? width)}px`} : {}), marginLeft:style.marginLeft === undefined ? 'auto' : `${style.marginLeft}px`, marginRight:style.marginRight === undefined ? 'auto' : `${style.marginRight}px` };
+}
+export function cmsSectionInner(style: CmsStyle): CSSProperties {
+    return style.sectionWidth === 'bleed' ? {width:'100%',maxWidth:`${Number(style.contentMaxWidth ?? 1200)}px`,marginInline:'auto'} : {width:'100%'};
 }

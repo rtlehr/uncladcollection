@@ -9,6 +9,10 @@ import {
     Upload,
 } from '@lucide/vue';
 import { ref } from 'vue';
+import ConfirmActionDialog from '@/components/Shared/ConfirmActionDialog.vue';
+const importHomepageOpen = ref(false);
+const importingHomepage = ref(false);
+function importHomepage() { importingHomepage.value = true; router.post('/admin/public-pages/import-homepage', {}, { onFinish: () => { importingHomepage.value = false; } }); }
 
 import PageHeader from '@/Components/Shared/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -24,6 +28,7 @@ type PublicPageListItem = {
 };
 
 const props = defineProps<{
+    homepageId: number | null;
     pages: {
         data: PublicPageListItem[];
         links?: Array<{
@@ -55,13 +60,29 @@ function apply(): void {
     );
 }
 
+const deleting = ref(false);
+const deleteOpen = ref(false);
+const deletePage = ref<PublicPageListItem | null>(null);
+const deleteError = ref('');
 function remove(page: PublicPageListItem): void {
-    if (confirm(`Delete ${page.title}?`)) {
-        router.delete(`/admin/public-pages/${page.slug}`);
-    }
+    if (page.id === props.homepageId) return;
+    deleteError.value = '';
+    deletePage.value = page;
+    deleteOpen.value = true;
+}
+function confirmDelete(): void {
+    if (!deletePage.value || deleting.value) return;
+    deleting.value = true;
+    router.delete(`/admin/public-pages/${deletePage.value.slug}`, {
+        preserveScroll: true,
+        onSuccess: () => { deleteOpen.value = false; deletePage.value = null; },
+        onError: errors => { deleteError.value = String(Object.values(errors)[0] ?? 'Unable to delete page.'); deleteOpen.value = false; },
+        onFinish: () => { deleting.value = false; },
+    });
 }
 
 function publicPageHref(page: PublicPageListItem): string {
+    if (page.id === props.homepageId) return '/';
     return page.page_type === 'support'
         ? '/support'
         : `/${page.slug}`;
@@ -87,13 +108,17 @@ function importSeed(event: Event): void {
     <Head title="Public Pages" />
 
     <AppLayout>
+        <ConfirmActionDialog v-model:open="importHomepageOpen" title="Import homepage as a new draft?" description="Creates a separate editable page from current homepage settings. Existing pages and the live homepage are unchanged. Statistics, ads, campaign media and exact discovery configuration are not imported." confirm-label="Create draft" @confirm="importHomepage" />
+        <ConfirmActionDialog v-model:open="deleteOpen" :title="`Delete ${deletePage?.title ?? 'page'}?`" description="This removes the page from the website. This action cannot be undone from this screen." confirm-label="Delete page" destructive :loading="deleting" @confirm="confirmDelete" />
         <div class="space-y-6 p-6">
+            <p v-if="deleteError" role="alert" class="text-sm text-destructive">{{ deleteError }}</p>
             <PageHeader
                 title="Public Pages"
                 description="Manage lightweight informational pages for the public site."
             >
                 <template #actions>
                     <div class="flex flex-wrap gap-2">
+                        <Button variant="outline" :disabled="importingHomepage" @click="importHomepageOpen = true">Import Homepage Draft</Button>
                         <Button variant="outline" as-child>
                             <a href="/admin/public-pages/export">
                                 <Download class="mr-2 h-4 w-4" />
@@ -169,6 +194,7 @@ function importSeed(event: Event): void {
                             <td class="p-4">
                                 <div class="font-medium">
                                     {{ page.title }}
+                                    <span v-if="page.id === homepageId" class="ml-2 rounded border px-2 py-0.5 text-xs">Selected homepage</span>
                                 </div>
 
                                 <div class="text-muted-foreground">
@@ -231,6 +257,8 @@ function importSeed(event: Event): void {
                                     <Button
                                         size="icon"
                                         variant="ghost"
+                                        :disabled="page.id === homepageId || deleting"
+                                        :title="page.id === homepageId ? 'Change homepage in Site Settings before deleting' : 'Delete page'"
                                         @click="remove(page)"
                                     >
                                         <Trash2 class="h-4 w-4" />

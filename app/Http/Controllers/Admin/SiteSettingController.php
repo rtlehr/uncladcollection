@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Asset;
 use App\Models\SiteSetting;
+use App\Services\Cms\HomepageSelection;
 use App\Services\BrandingAssetService;
 use App\Services\SiteSettingService;
 use Illuminate\Http\RedirectResponse;
@@ -35,11 +36,30 @@ class SiteSettingController extends Controller
             ->orderByRaw("FIELD(group_name, '".implode("','", $groupOrder)."')")
             ->orderBy('setting_key')->get()->groupBy('group_name');
 
+        $homepage = app(HomepageSelection::class);
+        $canActivate = request()->user()->hasPermission('publish_public_pages') && request()->user()->hasPermission('manage_public_pages');
         return Inertia::render('Admin/SiteSettings/Index', [
+            'homepageSelection' => [
+                'selectedId' => $homepage->selectedId(),
+                'activeId' => $homepage->activePage()?->id,
+                'canActivate' => $canActivate,
+                'pages' => $canActivate ? $homepage->eligible()->orderBy('title')->get(['id', 'title', 'slug']) : [],
+            ],
             'settings' => $settings,
             'heroAssetOptions' => Asset::query()->published()->orderBy('title')->get(['id','title','asset_type'])
                 ->map(fn (Asset $asset) => ['value'=>(string)$asset->id,'label'=>$asset->title.' · '.$asset->asset_type->value])->values(),
         ]);
+    }
+
+    public function activateHomepage(Request $request, HomepageSelection $homepage): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('publish_public_pages') && $request->user()->hasPermission('manage_public_pages'), 403);
+        $data = $request->validate([
+            'public_page_id' => ['present', 'nullable', 'integer', 'min:1'],
+            'expected_page_id' => ['present', 'nullable', 'integer', 'min:1'],
+        ]);
+        $homepage->select(isset($data['public_page_id']) ? (int) $data['public_page_id'] : null, isset($data['expected_page_id']) ? (int) $data['expected_page_id'] : null);
+        return redirect()->route('admin.site-settings.index')->with('success', 'Homepage selection updated.');
     }
 
     public function update(Request $request, BrandingAssetService $branding): RedirectResponse

@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, useForm, router } from '@inertiajs/vue3';
 import {
     ChevronRight,
     CircleAlert,
     Settings2,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { homepageSections, normalizeHomepageOrder } from '@/lib/homepageLayout';
 
+import ConfirmActionDialog from '@/components/Shared/ConfirmActionDialog.vue';
 import BrandingSettingsPanel from '@/components/admin/BrandingSettingsPanel.vue';
 import SiteSettingField from '@/components/admin/SiteSettingField.vue';
 import FormActions from '@/Components/Forms/FormActions.vue';
@@ -27,6 +28,7 @@ type SettingsGroupDefinition = {
 
 const props = defineProps<{
     settings: GroupedSiteSettings;
+    homepageSelection: { selectedId: number | null; activeId: number | null; canActivate: boolean; pages: Array<{id:number; title:string; slug:string}> };
     heroAssetOptions: Array<{
         value: string;
         label: string;
@@ -357,6 +359,26 @@ function updateBrandingRemoval(key: string, value: boolean): void {
     };
 }
 
+const homepageChoice = ref(String(props.homepageSelection.selectedId ?? ''));
+const homepageConfirm = ref(false);
+const homepageBusy = ref(false);
+const homepageError = ref('');
+watch(() => props.homepageSelection.selectedId, id => { homepageChoice.value = String(id ?? ''); });
+function activateHomepage(): void {
+    if (homepageBusy.value || hasUnsavedChanges.value || form.processing) return;
+    homepageBusy.value = true;
+    homepageError.value = '';
+    router.post('/admin/site-settings/homepage', {
+        public_page_id: homepageChoice.value === '' ? null : Number(homepageChoice.value),
+        expected_page_id: props.homepageSelection.selectedId,
+    }, {
+        preserveScroll: true, preserveState: true,
+        onSuccess: () => { homepageConfirm.value = false; },
+        onError: errors => { homepageError.value = String(Object.values(errors)[0] ?? 'Unable to change homepage.'); homepageConfirm.value = false; },
+        onFinish: () => { homepageBusy.value = false; },
+    });
+}
+
 function submit(): void {
     if (form.processing || !hasUnsavedChanges.value) return;
 
@@ -576,6 +598,27 @@ function submit(): void {
                         </header>
 
                         <div class="p-5 sm:p-7">
+                            <section v-if="activeGroup === 'homepage'" class="mb-8 space-y-3 rounded-lg border p-4">
+                                <h3 class="font-semibold">Active homepage</h3>
+                                <p class="text-sm text-muted-foreground">{{ homepageSelection.activeId ? 'A published CMS page is serving the root URL.' : 'The original homepage is serving the root URL.' }} Manage CMS content in Public Pages.</p>
+                                <p v-if="homepageSelection.selectedId && !homepageSelection.activeId" class="text-sm text-destructive">The selected CMS page is unavailable. The original homepage is being used as a fallback.</p>
+                                <template v-if="homepageSelection.canActivate">
+                                    <label for="homepage-selection" class="block text-sm font-medium">Homepage source</label>
+                                    <select id="homepage-selection" v-model="homepageChoice" class="w-full rounded-md border bg-background p-2 text-sm" :disabled="homepageBusy || form.processing">
+                                        <option value="">Original homepage</option>
+                                        <option v-if="homepageSelection.selectedId && !homepageSelection.pages.some(p => p.id === homepageSelection.selectedId)" :value="String(homepageSelection.selectedId)" disabled>Unavailable CMS page</option>
+                                        <option v-for="page in homepageSelection.pages" :key="page.id" :value="String(page.id)">{{ page.title }} ( /{{ page.slug }} )</option>
+                                    </select>
+                                    <p v-if="!homepageSelection.pages.length" class="text-sm text-muted-foreground">Publish a standard page in the CMS Page Builder to make it available here.</p>
+                                    <p v-if="hasUnsavedChanges" class="text-sm text-muted-foreground">Save your other Site Settings changes before switching the homepage.</p>
+                                    <button type="button" class="rounded-md border px-3 py-2 text-sm disabled:opacity-50" :disabled="homepageBusy || form.processing || hasUnsavedChanges || homepageChoice === String(homepageSelection.selectedId ?? '')" @click="homepageConfirm = true">Apply homepage selection</button>
+                                    <p v-if="homepageError" class="text-sm text-destructive">{{ homepageError }}</p>
+                                    <ConfirmActionDialog v-model:open="homepageConfirm" title="Change the active homepage?" :description="homepageChoice ? 'The selected published CMS page will immediately serve the root URL. Draft changes remain private.' : 'The original homepage will immediately serve the root URL. Your CMS designs and revisions are preserved.'" confirm-label="Change homepage" :loading="homepageBusy" @confirm="activateHomepage" />
+                                </template>
+                                <p v-else class="text-sm text-muted-foreground">Changing the homepage also requires CMS management and publishing permissions.</p>
+                                <a href="/" target="_blank" rel="noopener" class="block text-sm underline">View current homepage ↗</a>
+                                <p class="text-xs text-muted-foreground">The original homepage settings below are retained for fallback and do not control the CMS layout.</p>
+                            </section>
                             <div v-if="activeGroup === 'homepage' && homepageOrderSetting" class="mb-8 space-y-3 rounded-lg border p-4">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <h3 class="font-semibold">Homepage section order</h3>

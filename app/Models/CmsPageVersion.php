@@ -13,6 +13,11 @@ class CmsPageVersion extends Model
     protected $fillable = ['revision', 'state', 'layout', 'created_by_user_id'];
     protected $casts = ['layout' => 'array', 'revision' => 'integer'];
 
+    public function author(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_user_id');
+    }
+
     public function page(): BelongsTo
     {
         return $this->belongsTo(PublicPage::class, 'public_page_id');

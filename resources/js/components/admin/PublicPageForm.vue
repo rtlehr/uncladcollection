@@ -16,6 +16,7 @@ const props = defineProps<{
     types: Record<string, string>;
     navigationLocations: Record<string, string>;
     statuses: string[];
+    cmsManaged?: boolean;
     initialImageUrl?: string | null;
     initialOriginalUrl?: string | null;
     initialEditData?: any;
@@ -132,6 +133,7 @@ function addFaq(): void {
                 <FormField label="Page Type" for-id="page_type">
                     <select
                         id="page_type"
+                        :disabled="cmsManaged"
                         v-model="form.page_type"
                         class="h-10 w-full rounded-md border bg-background px-3"
                     >
@@ -144,6 +146,7 @@ function addFaq(): void {
                 <FormField label="Status" for-id="status">
                     <select
                         id="status"
+                        :disabled="cmsManaged"
                         v-model="form.status"
                         class="h-10 w-full rounded-md border bg-background px-3"
                     >
@@ -154,7 +157,7 @@ function addFaq(): void {
                 </FormField>
 
                 <FormField label="Published At" for-id="published_at">
-                    <Input id="published_at" v-model="form.published_at" type="datetime-local" />
+                    <Input :disabled="cmsManaged" id="published_at" v-model="form.published_at" type="datetime-local" />
                 </FormField>
 
                 <FormField label="Sort Order" for-id="sort_order">
@@ -164,6 +167,7 @@ function addFaq(): void {
 
             <label class="mt-6 flex items-center gap-3">
                 <Checkbox
+                    :disabled="cmsManaged"
                     :model-value="form.is_active"
                     @update:model-value="form.is_active = Boolean($event)"
                 />

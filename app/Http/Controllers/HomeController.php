@@ -22,6 +22,11 @@ class HomeController extends Controller
 {
     public function index(): Response
     {
+        $page = app(\App\Services\Cms\HomepageSelection::class)->activePage();
+        if ($page && ($version = app(\App\Services\Cms\PageVersionService::class)->latestPublished($page))) {
+            return app(PublicPageController::class)->renderCms($page, $version, true);
+        }
+
         $features = app(\App\Services\MarketplaceFeatureService::class);
         $storeEnabled = $features->enabled('store');
         $settings = public_site_settings();

@@ -16,7 +16,7 @@ class PublicPageTransferService
     public const FORMAT='unclad-public-pages'; public const VERSION=1;
     public function exportPayload(): array
     {
-        $entries=PublicPage::with('faqItems')->orderBy('sort_order')->orderBy('title')->get()->map(fn(PublicPage $p)=>[
+        $entries=PublicPage::whereDoesntHave('cmsVersions', fn($q) => $q->where('state', \App\Models\CmsPageVersion::PUBLISHED))->with('faqItems')->orderBy('sort_order')->orderBy('title')->get()->map(fn(PublicPage $p)=>[
             'title'=>$p->title,'slug'=>$p->slug,'eyebrow'=>$p->eyebrow,'introduction'=>$p->introduction,'content'=>$p->content,
             'page_type'=>$p->page_type,'status'=>$p->status,'is_active'=>$p->is_active,'published_at'=>$p->published_at?->toIso8601String(),
             'navigation_label'=>$p->navigation_label,'navigation_locations'=>$p->navigation_locations??[],'sort_order'=>$p->sort_order,
@@ -38,7 +38,7 @@ class PublicPageTransferService
     {
         $payload=$this->decode($json); if(!in_array($mode,['merge','replace'],true)) throw new InvalidArgumentException('Import mode must be merge or replace.');
         $summary=['mode'=>$mode,'created'=>0,'updated'=>0,'unchanged'=>0,'deleted'=>0,'dry_run'=>$dryRun];
-        $work=function()use($payload,$mode,$dryRun,&$summary){$slugs=[]; foreach($payload['entries'] as $entry){$slugs[]=$entry['slug'];$existing=PublicPage::with('faqItems')->where('slug',$entry['slug'])->first();$attrs=Arr::except($entry,['faq_items']);$attrs['published_at']=$entry['published_at']?Carbon::parse($entry['published_at']):null;$changed=!$existing||collect($attrs)->contains(fn($v,$k)=>$existing->{$k}!=$v)||($existing?->faqItems->map->only(['question','answer','is_active','sort_order'])->values()->all()!==$entry['faq_items']);$summary[$existing?($changed?'updated':'unchanged'):'created']++;if($dryRun)continue;$page=PublicPage::updateOrCreate(['slug'=>$entry['slug']],$attrs);$page->faqItems()->delete();foreach($entry['faq_items'] as $faq)$page->faqItems()->create($faq);}if($mode==='replace'){$q=PublicPage::whereNotIn('slug',$slugs);$summary['deleted']=$q->count();if(!$dryRun)$q->delete();}};
+        $work=function()use($payload,$mode,$dryRun,&$summary){$slugs=[]; foreach($payload['entries'] as $entry){$slugs[]=$entry['slug'];$existing=PublicPage::with('faqItems')->where('slug',$entry['slug'])->lockForUpdate()->first();if($existing?->cmsVersions()->where('state', \App\Models\CmsPageVersion::PUBLISHED)->exists()) throw new InvalidArgumentException('A CMS-published page cannot be overwritten using the legacy page importer: '.$entry['slug']);$attrs=Arr::except($entry,['faq_items']);$attrs['published_at']=$entry['published_at']?Carbon::parse($entry['published_at']):null;$changed=!$existing||collect($attrs)->contains(fn($v,$k)=>$existing->{$k}!=$v)||($existing?->faqItems->map->only(['question','answer','is_active','sort_order'])->values()->all()!==$entry['faq_items']);$summary[$existing?($changed?'updated':'unchanged'):'created']++;if($dryRun)continue;$page=PublicPage::updateOrCreate(['slug'=>$entry['slug']],$attrs);$page->faqItems()->delete();foreach($entry['faq_items'] as $faq)$page->faqItems()->create($faq);}if($mode==='replace'){$q=PublicPage::whereNotIn('slug',$slugs)->whereDoesntHave('cmsVersions',fn($v)=>$v->where('state', \App\Models\CmsPageVersion::PUBLISHED));$summary['deleted']=$q->count();if(!$dryRun)$q->delete();}};
         $dryRun?$work():DB::transaction($work); return $summary;
     }
 }

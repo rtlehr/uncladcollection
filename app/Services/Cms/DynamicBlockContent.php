@@ -53,6 +53,17 @@ class DynamicBlockContent
         };
     }
 
+    public function statistics(): array
+    {
+        if (! $this->registry->available('statistics')) return [];
+        return [
+            'images' => \App\Models\Image::query()->where('is_active', true)->count(),
+            'collections' => $this->registry->available('featured_collections') ? Collection::query()->where('is_active', true)->count() : null,
+            'articles' => BlogPost::query()->published()->count(),
+            'downloads' => (int) \App\Models\Image::query()->where('is_active', true)->sum('downloads_count'),
+        ];
+    }
+
     public function previewCatalog(): array
     {
         $result = [];

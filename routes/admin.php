@@ -260,6 +260,9 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             ->middleware('permission:manage_site_settings')
             ->name('site-settings.index');
 
+        Route::post('/site-settings/homepage', [SiteSettingController::class, 'activateHomepage'])
+            ->middleware(['permission:manage_site_settings', 'block.impersonation'])->name('site-settings.homepage.activate');
+
         Route::match(['post', 'put'], '/site-settings', [SiteSettingController::class, 'update'])
             ->middleware('permission:manage_site_settings')
             ->name('site-settings.update');
@@ -496,6 +499,7 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             Route::get('/', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'index'])->name('index');
             Route::post('/', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'store'])->name('store');
             Route::put('/{preset}', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'update'])->whereNumber('preset')->name('update');
+            Route::post('/{preset}/share', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'share'])->whereNumber('preset')->name('share');
             Route::delete('/{preset}', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'destroy'])->whereNumber('preset')->name('destroy');
         });
 
@@ -503,6 +507,7 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             Route::get('/', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'index'])->name('index');
             Route::post('/', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'store'])->name('store');
             Route::put('/{template}', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'update'])->whereNumber('template')->name('update');
+            Route::post('/{template}/share', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'share'])->whereNumber('template')->name('share');
             Route::delete('/{template}', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'destroy'])->whereNumber('template')->name('destroy');
         });
 
@@ -513,8 +518,14 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
         Route::get('/public-pages/export', [PublicPageTransferController::class, 'export'])->name('public-pages.export');
         Route::post('/public-pages/import', [PublicPageTransferController::class, 'import'])->name('public-pages.import');
 
+        Route::post('/public-pages/import-homepage', [\App\Http\Controllers\Admin\CmsBuilderController::class, 'importHomepage'])->middleware('permission:manage_public_pages')->name('public-pages.import-homepage');
+        Route::get('/public-pages/{publicPage}/builder/preview', [\App\Http\Controllers\Admin\CmsBuilderController::class, 'preview'])->middleware('permission:manage_public_pages')->name('public-pages.builder.preview');
         Route::get('/public-pages/{publicPage}/builder', [\App\Http\Controllers\Admin\CmsBuilderController::class, 'edit'])->middleware('permission:manage_public_pages')->name('public-pages.builder.edit');
         Route::put('/public-pages/{publicPage}/builder', [\App\Http\Controllers\Admin\CmsBuilderController::class, 'update'])->middleware('permission:manage_public_pages')->name('public-pages.builder.update');
+
+        Route::post('/public-pages/{publicPage}/builder/publish', [\App\Http\Controllers\Admin\CmsBuilderController::class, 'publish'])->middleware('permission:manage_public_pages')->name('public-pages.builder.publish');
+        Route::post('/public-pages/{publicPage}/builder/unpublish', [\App\Http\Controllers\Admin\CmsBuilderController::class, 'unpublish'])->middleware('permission:manage_public_pages')->name('public-pages.builder.unpublish');
+        Route::post('/public-pages/{publicPage}/builder/restore', [\App\Http\Controllers\Admin\CmsBuilderController::class, 'restore'])->middleware('permission:manage_public_pages')->name('public-pages.builder.restore');
 
         Route::resource('public-pages', PublicPageController::class)
             ->parameters(['public-pages' => 'publicPage'])
