@@ -46,15 +46,24 @@ import type {LibraryImage} from '@/components/admin/ImagePickerDialog.vue';
 import ImagePickerDialog from '@/components/admin/ImagePickerDialog.vue';
 import type {SmartAssetCardInsert} from '@/components/admin/SmartAssetCardDialog.vue';
 import SmartAssetCardDialog from '@/components/admin/SmartAssetCardDialog.vue';
+import CmsImageField from '@/components/admin/cms/CmsImageField.vue';
 import { Button } from '@/components/ui/button';
 import type { UploadedBlogArticleImage } from '@/lib/blogArticleImageUpload';
 
-const props = defineProps<{ modelValue: string }>();
+const props = defineProps<{ modelValue: string; cms?: boolean; canUseAssetLibrary?: boolean }>();
 
 const emit = defineEmits<{
     'update:modelValue': [value: string];
 }>();
 
+const cmsImageOpen = ref(false);
+const cmsImage = ref('');
+const cmsAlt = ref('');
+function insertCmsImage() {
+    if (!editor.value || !/^(https:\/\/[^\s\\]+|\/(?!\/)[^\s\\]*)$/i.test(cmsImage.value)) return;
+    editor.value.chain().focus().setImage({src:cmsImage.value,alt:cmsAlt.value}).run();
+    cmsImageOpen.value=false; cmsImage.value=''; cmsAlt.value='';
+}
 const codeView = ref(false);
 const htmlCode = ref(props.modelValue ?? '');
 const selectedImage = ref(false);
@@ -320,11 +329,11 @@ const editor = useEditor({
         }),
         Underline,
         Highlight,
-        BlogImage.configure({
+        (props.cms ? Image : BlogImage).configure({
             inline: false,
             allowBase64: false,
         }),
-        SmartAssetCard,
+        ...(props.cms ? [] : [SmartAssetCard]),
         Link.configure({
             openOnClick: false,
         }),
@@ -840,7 +849,7 @@ function insertEditedLibraryImage(
                         <Highlighter class="h-4 w-4" />
                     </Button>
 
-                    <BlogArticleImageDialog
+                    <BlogArticleImageDialog v-if="!cms"
                         @uploaded="insertEditedArticleImage"
                     />
 
@@ -848,7 +857,7 @@ function insertEditedLibraryImage(
                         type="button"
                         size="icon"
                         variant="ghost"
-                        title="Insert From Library"
+                        v-if="!cms" title="Insert From Library"
                         @click="openImageLibrary"
                      aria-label="Insert From Library">
                         <Images class="h-4 w-4" />
@@ -858,7 +867,7 @@ function insertEditedLibraryImage(
                         type="button"
                         size="sm"
                         variant="outline"
-                        title="Insert Smart Asset Card"
+                        v-if="!cms" title="Insert Smart Asset Card"
                         aria-label="Insert Smart Asset Card"
                         @click="assetCardDialogOpen = true"
                     >
@@ -866,6 +875,7 @@ function insertEditedLibraryImage(
                         Asset Card
                     </Button>
 
+                    <Button v-if="cms" type="button" size="sm" variant="outline" @click="cmsImageOpen=!cmsImageOpen"><Images class="mr-2 h-4 w-4"/> Insert image</Button>
                     <Button type="button" size="icon" variant="ghost" title="Add Link" @click="setLink" aria-label="Add Link">
                         <LinkIcon class="h-4 w-4" />
                     </Button>
@@ -898,14 +908,19 @@ function insertEditedLibraryImage(
                         <Redo2 class="h-4 w-4" />
                     </Button>
 
-                    <Button type="button" size="sm" variant="ghost" title="HTML View" @click="toggleCodeView" aria-label="HTML View">
+                    <Button type="button" size="sm" variant="ghost" v-if="!cms" title="HTML View" @click="toggleCodeView" aria-label="HTML View">
                         {{ codeView ? 'WYSIWYG' : 'HTML' }}
                     </Button>
                 </div>
             </div>
 
+            <div v-if="cms && cmsImageOpen" class="space-y-2 rounded border p-3">
+                <CmsImageField v-model="cmsImage" block-type="image" :can-use-asset-library="Boolean(canUseAssetLibrary)" />
+                <label class="block text-sm">Alternative text<input v-model="cmsAlt" maxlength="500" class="w-full rounded border bg-background p-2"/></label>
+                <Button type="button" :disabled="!cmsImage" @click="insertCmsImage">Insert selected image</Button>
+            </div>
             <div
-                v-if="selectedImage && !codeView"
+                v-if="selectedImage && !codeView && !cms"
                 class="rounded-md border bg-background p-3 shadow-sm"
             >
                 <div class="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -988,24 +1003,24 @@ function insertEditedLibraryImage(
             <span>{{ readingTime }} min read</span>
         </div>
 
-        <ImagePickerDialog
+        <ImagePickerDialog v-if="!cms"
             :open="libraryOpen"
             @close="closeImageLibrary"
             @select="selectLibraryImage"
         />
 
-        <BlogLibraryImageEditorDialog
+        <BlogLibraryImageEditorDialog v-if="!cms"
             v-model:open="libraryEditorOpen"
             :image="selectedLibraryImage"
             @uploaded="insertEditedLibraryImage"
         />
 
-        <SmartAssetCardDialog
+        <SmartAssetCardDialog v-if="!cms"
             v-model:open="assetCardDialogOpen"
             @insert="insertSmartAssetCard"
         />
 
-        <BlogMediaPropertiesDialog
+        <BlogMediaPropertiesDialog v-if="!cms"
             v-model:open="mediaPropertiesOpen"
             :image-src="selectedImageSrc"
             :initial="mediaPropertiesInitial"

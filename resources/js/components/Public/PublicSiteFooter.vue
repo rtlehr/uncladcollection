@@ -9,7 +9,9 @@ import { AtSign, Camera, Globe2, Video } from '@lucide/vue';
 import { computed } from 'vue';
 import { dashboard, login, register } from '@/routes';
 
+import CmsLayoutContent from '@/components/Public/CmsLayoutContent.vue';
 const page = usePage();
+const customFooter = computed(() => (page.props.cms_footer ?? null) as InstanceType<typeof CmsLayoutContent>['$props'] | null);
 const site = computed(() => (page.props.site ?? {}) as Record<string, any>);
 const isAuthenticated = computed(() => Boolean((page.props.auth as any)?.user));
 const siteName = computed(() => site.value.name || 'Marketplace Platform');
@@ -27,7 +29,8 @@ const socialLinks = computed(() => [
 </script>
 
 <template>
-    <footer class="border-t border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
+    <footer v-if="customFooter" aria-label="Website footer"><CmsLayoutContent v-bind="customFooter" /></footer>
+    <footer v-else class="border-t border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
         <div class="mx-auto grid max-w-[1440px] gap-10 px-5 py-12 sm:px-8 md:grid-cols-2 lg:grid-cols-5 lg:px-12">
             <div class="lg:col-span-2">
                 <img

@@ -29,6 +29,7 @@ type PublicPageListItem = {
 
 const props = defineProps<{
     homepageId: number | null;
+    footerId: number | null;
     pages: {
         data: PublicPageListItem[];
         links?: Array<{
@@ -65,7 +66,7 @@ const deleteOpen = ref(false);
 const deletePage = ref<PublicPageListItem | null>(null);
 const deleteError = ref('');
 function remove(page: PublicPageListItem): void {
-    if (page.id === props.homepageId) return;
+    if (page.id === props.homepageId || page.id === props.footerId) return;
     deleteError.value = '';
     deletePage.value = page;
     deleteOpen.value = true;
@@ -194,6 +195,7 @@ function importSeed(event: Event): void {
                             <td class="p-4">
                                 <div class="font-medium">
                                     {{ page.title }}
+                                    <span v-if="page.id === footerId" class="ml-2 rounded border px-2 py-0.5 text-xs">Selected footer</span>
                                     <span v-if="page.id === homepageId" class="ml-2 rounded border px-2 py-0.5 text-xs">Selected homepage</span>
                                 </div>
 
@@ -257,8 +259,8 @@ function importSeed(event: Event): void {
                                     <Button
                                         size="icon"
                                         variant="ghost"
-                                        :disabled="page.id === homepageId || deleting"
-                                        :title="page.id === homepageId ? 'Change homepage in Site Settings before deleting' : 'Delete page'"
+                                        :disabled="page.id === homepageId || page.id === footerId || deleting"
+                                        :title="page.id === homepageId || page.id === footerId ? 'Change homepage or footer in Site Settings before deleting' : 'Delete page'"
                                         @click="remove(page)"
                                     >
                                         <Trash2 class="h-4 w-4" />

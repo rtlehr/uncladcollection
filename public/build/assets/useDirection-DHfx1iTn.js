@@ -1,0 +1,1 @@
+import{g as e,ut as t}from"./vue.runtime.esm-bundler-D1VkVIB0.js";import{r as n}from"./Presence-CRL08SqT.js";function r(r){let i=n({dir:t(`ltr`)});return e(()=>r?.value||i.dir?.value||`ltr`)}export{r as t};

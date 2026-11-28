@@ -51,6 +51,7 @@ class CmsBuilderController extends Controller
                 'live' => $publicPage->isPublished(),
                 'published' => $versions->latestPublished($publicPage)?->only(['id', 'revision']),
                 'history' => $publicPage->cmsVersions()->with('author:id,name')->orderByDesc('revision')->get(['id','revision','state','created_at','created_by_user_id'])->map(fn ($v) => [...$v->only(['id','revision','state','created_at','created_by_user_id']), 'author' => $v->author?->name])->all(),
+                'isFooter' => app(\App\Services\Cms\FooterSelection::class)->selectedId() === $publicPage->id,
                 'isHomepage' => app(\App\Services\Cms\HomepageSelection::class)->selectedId() === $publicPage->id,
                 'url' => app(\App\Services\Cms\HomepageSelection::class)->selectedId() === $publicPage->id ? route('home', absolute: false) : $publicPage->publicUrl(),
             ],

@@ -256,10 +256,16 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
         Route::patch('/feature-management/{feature}', [\App\Http\Controllers\Admin\MarketplaceFeatureController::class, 'update'])
             ->middleware(['permission:manage_site_settings', 'block.impersonation'])->name('feature-management.update');
 
+        Route::get('/navigation', [\App\Http\Controllers\Admin\CmsNavigationController::class, 'index'])->middleware('permission:manage_site_settings')->name('navigation.index');
+        Route::post('/navigation/pages/{publicPage:id}/publication', [\App\Http\Controllers\Admin\CmsNavigationController::class, 'pagePublication'])->middleware(['permission:manage_site_settings','permission:manage_public_pages','block.impersonation'])->name('navigation.pages.publication');
+        Route::put('/navigation', [\App\Http\Controllers\Admin\CmsNavigationController::class, 'update'])->middleware(['permission:manage_site_settings','block.impersonation'])->name('navigation.update');
+
         Route::get('/site-settings', [SiteSettingController::class, 'index'])
             ->middleware('permission:manage_site_settings')
             ->name('site-settings.index');
 
+        Route::post('/site-settings/footer', [SiteSettingController::class, 'activateFooter'])
+            ->middleware(['permission:manage_site_settings', 'block.impersonation'])->name('site-settings.footer.activate');
         Route::post('/site-settings/homepage', [SiteSettingController::class, 'activateHomepage'])
             ->middleware(['permission:manage_site_settings', 'block.impersonation'])->name('site-settings.homepage.activate');
 
@@ -497,6 +503,8 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
 
         Route::prefix('cms-style-presets')->name('cms-style-presets.')->middleware('permission:manage_public_pages')->group(function () {
             Route::get('/', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'index'])->name('index');
+            Route::get('/{preset}/export', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'export'])->whereNumber('preset')->name('export');
+            Route::post('/import', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'import'])->name('import');
             Route::post('/', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'store'])->name('store');
             Route::put('/{preset}', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'update'])->whereNumber('preset')->name('update');
             Route::post('/{preset}/share', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'share'])->whereNumber('preset')->name('share');
@@ -505,6 +513,8 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
 
         Route::prefix('cms-templates')->name('cms-templates.')->middleware('permission:manage_public_pages')->group(function () {
             Route::get('/', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'index'])->name('index');
+            Route::get('/{template}/export', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'export'])->whereNumber('template')->name('export');
+            Route::post('/import', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'import'])->name('import');
             Route::post('/', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'store'])->name('store');
             Route::put('/{template}', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'update'])->whereNumber('template')->name('update');
             Route::post('/{template}/share', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'share'])->whereNumber('template')->name('share');

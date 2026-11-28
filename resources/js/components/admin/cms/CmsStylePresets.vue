@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import CmsDesignTransfer from './CmsDesignTransfer.vue';
 import ConfirmActionDialog from '@/components/Shared/ConfirmActionDialog.vue';
 import CmsStylePanel from './CmsStylePanel.vue';
 import type { CmsStyle, CmsDevice } from '@/lib/cmsStyle';
@@ -117,6 +118,7 @@ defineExpose({openSave,openManage,choose,copy:()=>copy(),paste:()=>{if(!busy.val
             </div>
             <Button v-if="mode==='manage'" type="button" variant="outline" class="w-full" :disabled="!chosen||chosen.is_shared||busy" @click="confirm='delete'">Delete selected preset</Button>
             <Button type="button" variant="ghost" size="sm" :disabled="busy" @click="load(true)">Refresh presets</Button>
+   <CmsDesignTransfer kind="style" :selected-id="chosen?.id" :disabled="busy" @imported="load(true)" />
             <p v-if="message" role="status" class="text-xs">{{message}}</p><p v-if="error" role="alert" class="text-xs text-destructive">{{error}}</p>
             <div class="flex justify-end"><Button type="button" variant="outline" :disabled="busy" @click="modal=false">{{message&&!error?'Done':'Cancel'}}</Button></div>
         </div>

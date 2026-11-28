@@ -46,7 +46,7 @@ it('rejects unsafe media and destination URLs and invalid display settings', fun
 });
 
 it('sanitizes rich text before saving while preserving supported formatting', function () {
-    $layout = cmsStandardLayout('rich_text', ['html' => '<p onclick="alert(1)"><strong>Hello</strong><script>alert(1)</script><img src="https://example.com/a.png" onerror="alert(1)"><a href="javascript:alert(1)">Link</a></p>']);
+    $layout = cmsStandardLayout('rich_text', ['html' => '<p onclick="alert(1)"><strong>Hello</strong><script>alert(1)</script><img src="https://example.com/a.png" onerror="alert(1)"><a href="javascript:alert(1)">Link</a><img src="/storage/example.png" alt="Example"><a href="/about">About</a><a href="http://example.com">Unsafe</a></p>']);
     $clean = app(LayoutValidator::class)->validate($layout)['sections'][0]['columns'][0]['blocks'][0]['settings']['html'];
-    expect($clean)->toContain('<strong>Hello</strong>')->not->toContain('<script', 'onclick', '<img', 'javascript:', '<a ');
+    expect($clean)->toContain('<strong>Hello</strong>', 'https://example.com/a.png', '/storage/example.png', 'href="/about"')->not->toContain('<script', 'onclick', 'onerror', 'javascript:', 'http://example.com');
 });

@@ -16,8 +16,20 @@ class CmsTemplateController extends Controller
     private function item(object $row): array {
         return ['id'=>$row->id,'name'=>$row->name,'scope'=>$row->scope,'description'=>$row->description,'is_shared'=>(bool)$row->is_shared,'layout'=>app(LinkedStyleService::class)->resolve(json_decode($row->layout,true,512,JSON_THROW_ON_ERROR))];
     }
+    public function export(int $template, \App\Services\Cms\DesignPortability $portability): JsonResponse {
+        $row = DB::table('cms_templates')->find($template);
+        abort_unless($row, 404);
+        return response()->json($portability->envelope('template', $this->item($row)));
+    }
+    public function import(Request $request, LayoutValidator $validator, \App\Services\Cms\DesignPortability $portability): JsonResponse {
+        $data = $request->validate(['package'=>['required','array'], 'name'=>['nullable','string','max:120']]);
+        $item = $portability->unpack($data['package'], 'template');
+        if (!empty($data['name'])) $item['name'] = $data['name'];
+        $request->replace($item);
+        return $this->store($request, $validator);
+    }
     public function index(): JsonResponse {
-        return response()->json(['templates'=>DB::table('cms_templates')->orderBy('name')->get()->map(fn ($row)=>$this->item($row))]);
+        return response()->json(['templates'=>DB::table('cms_templates')->orderBy('name')->get()->map(fn ($row)=>$this->item($row)), 'footerStarters'=>app(\App\Services\Cms\FooterStarterTemplates::class)->all()]);
     }
     private function data(Request $request, LayoutValidator $validator, ?int $id=null): array {
         $data=$request->validate(['name'=>['required','string','max:120'],'scope'=>['required','in:page,section'],'description'=>['nullable','string','max:500'],'layout'=>['required','array']]);

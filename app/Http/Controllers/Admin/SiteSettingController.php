@@ -29,7 +29,7 @@ class SiteSettingController extends Controller
         'app_icon' => ['mimes:jpg,jpeg,png,webp', 4096],
     ];
 
-    public function index(): Response
+    public function index(bool $showNavigation = false): Response
     {
         $groupOrder = ['general','terminology','branding','community','commerce','seo','email','social','homepage'];
         $settings = SiteSetting::query()
@@ -37,8 +37,17 @@ class SiteSettingController extends Controller
             ->orderBy('setting_key')->get()->groupBy('group_name');
 
         $homepage = app(HomepageSelection::class);
+        $footer = app(\App\Services\Cms\FooterSelection::class);
         $canActivate = request()->user()->hasPermission('publish_public_pages') && request()->user()->hasPermission('manage_public_pages');
         return Inertia::render('Admin/SiteSettings/Index', [
+            'showNavigation' => $showNavigation,
+            'navigation' => app(CmsNavigationController::class)->editorData(request()),
+            'footerSelection' => [
+                'selectedId' => $footer->selectedId(),
+                'activeId' => $footer->activePage()?->id,
+                'canActivate' => $canActivate,
+                'pages' => $canActivate ? $footer->eligible()->orderBy('title')->get(['id', 'title', 'slug']) : [],
+            ],
             'homepageSelection' => [
                 'selectedId' => $homepage->selectedId(),
                 'activeId' => $homepage->activePage()?->id,
@@ -60,6 +69,17 @@ class SiteSettingController extends Controller
         ]);
         $homepage->select(isset($data['public_page_id']) ? (int) $data['public_page_id'] : null, isset($data['expected_page_id']) ? (int) $data['expected_page_id'] : null);
         return redirect()->route('admin.site-settings.index')->with('success', 'Homepage selection updated.');
+    }
+
+    public function activateFooter(Request $request, \App\Services\Cms\FooterSelection $footer): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('publish_public_pages') && $request->user()->hasPermission('manage_public_pages'), 403);
+        $data = $request->validate([
+            'public_page_id' => ['present', 'nullable', 'integer', 'min:1'],
+            'expected_page_id' => ['present', 'nullable', 'integer', 'min:1'],
+        ]);
+        $footer->select(isset($data['public_page_id']) ? (int) $data['public_page_id'] : null, isset($data['expected_page_id']) ? (int) $data['expected_page_id'] : null);
+        return redirect()->route('admin.site-settings.index')->with('success', 'Footer selection updated.');
     }
 
     public function update(Request $request, BrandingAssetService $branding): RedirectResponse

@@ -25,7 +25,7 @@ class PublicPageController extends Controller
         $this->authorize('viewAny', PublicPage::class);
         $pages = PublicPage::query()->when($request->string('search')->toString(), fn ($q,$s) => $q->where(fn($x)=>$x->where('title','like',"%{$s}%")->orWhere('slug','like',"%{$s}%")))
             ->when($request->string('status')->toString(), fn ($q,$s) => $q->where('status',$s))->orderBy('sort_order')->orderBy('title')->paginate(20)->withQueryString();
-        return Inertia::render('Admin/PublicPages/Index', ['pages'=>$pages,'homepageId'=>app(\App\Services\Cms\HomepageSelection::class)->selectedId(),'filters'=>$request->only(['search','status'])]);
+        return Inertia::render('Admin/PublicPages/Index', ['pages'=>$pages,'homepageId'=>app(\App\Services\Cms\HomepageSelection::class)->selectedId(),'footerId'=>app(\App\Services\Cms\FooterSelection::class)->selectedId(),'filters'=>$request->only(['search','status'])]);
     }
 
     public function create(): Response { $this->authorize('create', PublicPage::class); return Inertia::render('Admin/PublicPages/Create', $this->options()); }
@@ -76,6 +76,7 @@ class PublicPageController extends Controller
         DB::transaction(function () use ($publicPage) {
             $locked = PublicPage::query()->lockForUpdate()->findOrFail($publicPage->id);
             app(\App\Services\Cms\HomepageSelection::class)->assertNotActive($locked, 'homepage');
+            app(\App\Services\Cms\FooterSelection::class)->assertNotActive($locked, 'footer');
             $this->media->deleteDirectory($locked);
             $locked->delete();
         });

@@ -15,6 +15,18 @@ class CmsStylePresetController extends Controller
     private function item(object $row): array {
         return ['id'=>$row->id, 'name'=>$row->name, 'scope'=>$row->scope, 'is_shared'=>(bool)$row->is_shared, 'design'=>json_decode($row->design, true, 512, JSON_THROW_ON_ERROR)];
     }
+    public function export(int $preset, \App\Services\Cms\DesignPortability $portability): JsonResponse {
+        $row = DB::table('cms_style_presets')->find($preset);
+        abort_unless($row, 404);
+        return response()->json($portability->envelope('style', $this->item($row)));
+    }
+    public function import(Request $request, StyleValidator $validator, \App\Services\Cms\DesignPortability $portability): JsonResponse {
+        $data = $request->validate(['package'=>['required','array'], 'name'=>['nullable','string','max:120']]);
+        $item = $portability->unpack($data['package'], 'style');
+        if (!empty($data['name'])) $item['name'] = $data['name'];
+        $request->replace($item);
+        return $this->store($request, $validator);
+    }
     public function index(): JsonResponse {
         return response()->json(['presets'=>DB::table('cms_style_presets')->orderBy('name')->get()->map(fn ($row)=>$this->item($row))]);
     }

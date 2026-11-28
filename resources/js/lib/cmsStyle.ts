@@ -64,12 +64,31 @@ export function cmsLayoutAlignment(style: CmsStyle, scope: 'section' | 'column' 
     return { alignItems: horizontal, justifyContent: vertical === 'stretch' ? 'start' : vertical } as CSSProperties;
 }
 
+// Keep explicit margins inside the available width, even on narrow screens.
+function cmsAvailableWidth(style: CmsStyle): string {
+    const left = Math.max(0, Number(style.marginLeft) || 0);
+    const right = Math.max(0, Number(style.marginRight) || 0);
+    return `calc(100% - min(${left}px, 20%) - min(${right}px, 20%))`;
+}
+export function cmsContentBox(style: CmsStyle): CSSProperties {
+    const available = cmsAvailableWidth(style);
+    return { ...cmsStyle(style), boxSizing:'border-box', minWidth:0,
+        maxWidth:style.maxWidth === undefined ? available : `min(${available}, ${Number(style.maxWidth)}px)`,
+        ...(style.marginLeft === undefined ? {} : {marginLeft:`min(${Number(style.marginLeft)}px, 20%)`}),
+        ...(style.marginRight === undefined ? {} : {marginRight:`min(${Number(style.marginRight)}px, 20%)`}),
+        overflowWrap:'anywhere' };
+}
 // Keep the section background separate from its content width.
 export function cmsSectionOuter(style: CmsStyle): CSSProperties {
     const mode = style.sectionWidth ?? 'contained';
     const width = Number(style.contentMaxWidth ?? 1200);
-    return { ...cmsStyle(style), width:'100%', boxSizing:'border-box', ...(mode === 'contained' ? {maxWidth:`${Number(style.maxWidth ?? width)}px`} : {}), marginLeft:style.marginLeft === undefined ? 'auto' : `${style.marginLeft}px`, marginRight:style.marginRight === undefined ? 'auto' : `${style.marginRight}px` };
+    const available = cmsAvailableWidth(style);
+    return { ...cmsContentBox(style), width:available,
+        maxWidth:mode === 'contained' ? `min(${available}, ${Math.min(Number(style.maxWidth ?? width),width)}px)` : available,
+        marginLeft:style.marginLeft === undefined ? 'auto' : `min(${Number(style.marginLeft)}px, 20%)`,
+        marginRight:style.marginRight === undefined ? 'auto' : `min(${Number(style.marginRight)}px, 20%)`,
+        ...(mode === 'contained' ? {paddingLeft:'16px',paddingRight:'16px',paddingTop:'12px',paddingBottom:'12px', ...Object.fromEntries(['paddingLeft','paddingRight','paddingTop','paddingBottom'].filter(key=>style[key]!==undefined).map(key=>[key,`${style[key]}px`]))} : {}) };
 }
 export function cmsSectionInner(style: CmsStyle): CSSProperties {
-    return style.sectionWidth === 'bleed' ? {width:'100%',maxWidth:`${Number(style.contentMaxWidth ?? 1200)}px`,marginInline:'auto'} : {width:'100%'};
+    return {width:'100%',minWidth:0,boxSizing:'border-box', ...(style.sectionWidth === 'bleed' ? {maxWidth:`min(100%, ${Number(style.contentMaxWidth ?? 1200)}px)`,marginInline:'auto'} : {maxWidth:'100%'})};
 }

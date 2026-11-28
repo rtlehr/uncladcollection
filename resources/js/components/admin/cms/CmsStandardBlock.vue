@@ -32,7 +32,7 @@ const heroHeight = computed(() => `${Math.max(120,Math.min(800, Number(props.set
         <div class="relative mx-auto w-full max-w-[1200px] space-y-5 px-2 py-8 sm:px-8">
             <p v-if="str('eyebrow')" class="text-sm font-semibold uppercase tracking-wider">{{ str('eyebrow') }}</p>
             <h2 class="break-words font-semibold leading-tight" style="font-size:clamp(2rem,4vw,3.75rem)">{{ str('title') }}</h2>
-            <p class="whitespace-pre-wrap break-words text-lg">{{ str('description') }}</p>
+            <CmsRichText v-if="settings.description_html != null" :model-value="str('description_html')" readonly/><p v-else class="whitespace-pre-wrap break-words text-lg">{{ str('description') }}</p>
             <CmsHomepageBlock v-if="Number(settings.show_search)===1 && enabled('store')" type="marketplace_search" :settings="{}" :interactive="interactive" />
             <div v-if="heroLinks.length" class="flex flex-wrap gap-3" :class="alignment==='center'?'justify-center':alignment==='right'?'justify-end':'justify-start'">
                 <component v-for="key in heroLinks" :key="key" :is="interactive?'a':'span'" :href="interactive?str(key+'_url'):undefined" class="rounded-full px-5 py-3 text-sm font-semibold" :class="key==='primary'?'bg-white text-stone-950':'border border-current'">{{ str(key+'_label') }}</component>
@@ -41,7 +41,7 @@ const heroHeight = computed(() => `${Math.max(120,Math.min(800, Number(props.set
     </div>
     <div v-else-if="type==='card' || type==='call_to_action'" class="space-y-2 rounded border p-4" :style="{textAlign:alignment}">
         <img v-if="type==='card' && media" :src="media" alt="" class="inline-block max-w-full rounded" loading="lazy" referrerpolicy="no-referrer" />
-        <h3 class="text-lg font-semibold break-words">{{ str('title') }}</h3><p class="whitespace-pre-wrap break-words text-sm">{{ str('description') }}</p>
+        <h3 class="text-lg font-semibold break-words">{{ str('title') }}</h3><CmsRichText v-if="settings.description_html != null" :model-value="str('description_html')" readonly/><p v-else class="whitespace-pre-wrap break-words text-sm">{{ str('description') }}</p>
         <span v-if="type==='call_to_action'" class="inline-block rounded bg-primary px-4 py-2 text-sm text-primary-foreground">{{ str('label') }}</span>
     </div>
 </template>

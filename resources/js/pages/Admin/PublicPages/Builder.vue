@@ -4,15 +4,25 @@ import { computed, nextTick, ref } from 'vue';
 import ConfirmActionDialog from '@/components/Shared/ConfirmActionDialog.vue';
 import CmsDynamicBlock, { type DynamicItem } from '@/components/admin/cms/CmsDynamicBlock.vue';
 import CmsHomepageBlock from '@/components/admin/cms/CmsHomepageBlock.vue';
+import CmsWebsiteBlock from '@/components/Public/CmsWebsiteBlock.vue';
+import CmsWebsiteFields from '@/components/admin/cms/CmsWebsiteFields.vue';
+import {websiteBlocks,websiteBlockType} from '@/lib/cmsWebsiteBlocks';
 import CmsStandardBlock from '@/components/admin/cms/CmsStandardBlock.vue';
 import CmsImageField from '@/components/admin/cms/CmsImageField.vue';
-import CmsRichText from '@/components/admin/cms/CmsRichText.vue';
+import CmsRichTextModal from '@/components/admin/cms/CmsRichTextModal.vue';
 import CmsElementToolbar from '@/components/admin/cms/CmsElementToolbar.vue';
 import CmsTemplates from '@/components/admin/cms/CmsTemplates.vue';
 import CmsStylePresets from '@/components/admin/cms/CmsStylePresets.vue';
 import CmsStylePanel from '@/components/admin/cms/CmsStylePanel.vue';
-import { cmsLayoutAlignment, cmsStyle, cmsSectionOuter, cmsSectionInner, effectiveCmsStyle, cmsHidden, cmsColumns, type CmsStyle, type CmsDevice, type CmsDesignNode, type CmsDeviceOverride } from '@/lib/cmsStyle';
+import { cmsLayoutAlignment, cmsContentBox, cmsSectionOuter, cmsSectionInner, effectiveCmsStyle, cmsHidden, cmsColumns, type CmsStyle, type CmsDevice, type CmsDesignNode, type CmsDeviceOverride } from '@/lib/cmsStyle';
 import { Button } from '@/components/ui/button';
+import CmsGalleryBlock from '@/components/Public/CmsGalleryBlock.vue';
+import {galleryType,galleryDefaults} from '@/lib/cmsGallery';
+import CmsGalleryFields from '@/components/admin/cms/CmsGalleryFields.vue';
+import CmsInteractiveBlock from '@/components/Public/CmsInteractiveBlock.vue';
+import CmsInteractiveFields from '@/components/admin/cms/CmsInteractiveFields.vue';
+import { interactiveType, interactiveDefaults } from '@/lib/cmsInteractive';
+import CmsBlockLibrary from '@/components/admin/cms/CmsBlockLibrary.vue';
 import { normalizeColumnWidths } from '@/lib/cmsColumnWidths';
 
 type Block = CmsDesignNode & { id: string; type: string; settings: Record<string, string | number | null> | [] };
@@ -20,7 +30,7 @@ type Column = CmsDesignNode & { id: string; width: number; blocks: Block[] };
 type Section = CmsDesignNode & { shared_section_id?:number; id: string; columns: Column[] };
 type Layout = { schema_version: number; sections: Section[] };
 type Revision = { id:number; revision:number; state:string; created_at:string; author:string|null; created_by_user_id:number|null };
-type Publication = { isHomepage:boolean; canPublish:boolean; live:boolean; published:{id:number;revision:number}|null; history:Revision[]; url:string };
+type Publication = { isFooter:boolean; isHomepage:boolean; canPublish:boolean; live:boolean; published:{id:number;revision:number}|null; history:Revision[]; url:string };
 type Definition = { label: string; category: string; available: boolean };
 const props = defineProps<{ publicPage: { title: string; slug: string; page_type: string }; draft: { id: number; revision: number; layout: Layout } | null; catalog: Record<string, Definition>; dynamicContent: Record<string, DynamicItem[]>; statistics: Record<string,number|null> | []; canUseAssetLibrary: boolean; canManageSharedStyles:boolean; publication:Publication }>();
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -110,7 +120,6 @@ const validWidths = computed(() => form.layout.sections.every(s => s.columns.eve
 const destination = ref('');
 function moveToColumn() { const source=column.value; const b=block.value; const target=columns.value.find(c=>c.id===destination.value); if(section.value?.shared_section_id||form.layout.sections.some(s=>s.shared_section_id&&s.columns.some(c=>c.id===target?.id))||!source||!b||!target||source.id===target.id||target.blocks.length>=50)return; source.blocks=source.blocks.filter(x=>x.id!==b.id); target.blocks.push(b); select(target,b); destination.value=''; }
 const count = computed(() => columns.value.reduce((n, c) => n + c.blocks.length, 0));
-const groups = computed(() => [...new Set(Object.values(props.catalog).map(d => d.category))]);
 const path = `/admin/public-pages/${props.publicPage.slug}/builder`;
 const savedRevision = ref(props.draft?.revision ?? null);
 const patterns = [[100], [50,50], [34,33,33], [25,25,25,25], [33,67], [67,33]];
@@ -147,6 +156,9 @@ function addSection() {
 function addBlock(type: string) {
     if (section.value?.shared_section_id || !column.value || !props.catalog[type]?.available || count.value >= 500 || column.value.blocks.length >= 50) return;
     const defaults: Record<string, Block['settings']> = { heading: {text:'New heading',level:2,align:'left'}, text:{text:'Enter your text here.',align:'left'}, spacer:{height:32}, divider:[], rich_text:{html:'<p>Enter your text here.</p>'}, image:{src:'',alt:'',caption:'',width:100,align:'center'}, button:{label:'Learn more',url:'/',variant:'primary',align:'center'}, video:{src:'',caption:''}, hero:{title:'Welcome',description:'',src:'',height:320,align:'center'}, card:{title:'New card',description:'',src:'',align:'left'}, call_to_action:{title:'Learn more',description:'',label:'Get started',url:'/',align:'center'}, featured_products:{limit:6}, featured_collections:{limit:6}, latest_articles:{limit:3}, marketplace_search:{placeholder:'Search the marketplace…'}, statistics:[], advertisement:{placement:'homepage-below-hero'} };
+    if (websiteBlockType(type)) defaults[type]=websiteBlocks[type].defaults;
+    if (galleryType(type)) defaults[type]=galleryDefaults();
+    if (interactiveType(type)) defaults[type]=interactiveDefaults(type);
     if (!(type in defaults)) return;
     const b = { id: id(), type, settings: clone(defaults[type]) }; column.value.blocks.push(b); selectedBlock.value = b.id; designScope.value = 'Block';
 }
@@ -208,6 +220,7 @@ function removeSection(s: Section) { removal.value = {title:'Remove section?', a
 function removeBlock(c: Column,b: Block) { removal.value={title:'Remove block?',action:()=>{c.blocks=c.blocks.filter(x=>x.id!==b.id);if(selectedBlock.value===b.id){selectedBlock.value=null;designScope.value='Column';}}};removeOpen.value=true; }
 function confirmRemove(){removal.value?.action();removeOpen.value=false;removal.value=null;}
 function setting(b: Block, key: string) { return (b.settings as Record<string,string|number|null>)[key] ?? ''; }
+function descriptionHtml(text:string) { return '<p>'+text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\r?\n/g,'<br>')+'</p>'; }
 function updateRichText(value: string) { if (block.value?.type === 'rich_text') (block.value.settings as Record<string,string|number|null>).html = value; }
 function updateImage(value: string) { if (block.value && ['image','hero','card'].includes(block.value.type)) (block.value.settings as Record<string,string|number|null>).src = value; }
 const standardTypes = ['rich_text','image','button','video','hero','card','call_to_action'];
@@ -275,10 +288,11 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
             <div><Link href="/admin/public-pages" class="text-sm underline">Back to Public Pages</Link><h1 class="text-2xl font-semibold">Page Builder: {{ publicPage.title }}</h1><p class="text-sm text-muted-foreground">{{ savedRevision ? `Draft revision ${savedRevision}` : 'New layout' }} · {{ form.isDirty ? 'Unsaved changes' : 'No unsaved changes' }}</p></div>
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-sm text-muted-foreground">{{ publicationLabel }}</span>
+                <span v-if="publication.isFooter" class="text-sm font-medium">Active footer · change in Site Settings before unpublishing</span>
                 <span v-if="publication.isHomepage" class="text-sm font-medium">Active homepage · change in Site Settings before unpublishing</span>
                 <a v-if="publication.live" :href="publication.url" target="_blank" rel="noopener" class="text-sm underline">View live page ↗</a>
                 <Button v-if="publication.canPublish" :disabled="form.isDirty || form.processing || publicationBusy || !savedRevision || (publication.live && !hasUnpublishedChanges)" @click="askPublication('publish')">Publish saved draft</Button>
-                <Button v-if="publication.canPublish && publication.live && publication.published && !publication.isHomepage" variant="outline" :disabled="publicationBusy || form.processing || form.isDirty" @click="askPublication('unpublish')">Unpublish</Button>
+                <Button v-if="publication.canPublish && publication.live && publication.published && !publication.isHomepage && !publication.isFooter" variant="outline" :disabled="publicationBusy || form.processing || form.isDirty" @click="askPublication('unpublish')">Unpublish</Button>
             </div>
             <a v-if="savedRevision" :href="`${path}/preview`" target="_blank" rel="noopener" class="rounded border px-3 py-2 text-sm">Preview saved draft ↗</a>
             <Button :disabled="form.processing || !form.isDirty || !validWidths" @click="save">{{ form.processing ? 'Saving…' : 'Save draft' }}</Button>
@@ -293,7 +307,7 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                 <label class="block text-sm">Section layout<select v-model.number="pattern" class="mt-1 w-full rounded border bg-background p-2"><option v-for="(p,i) in patterns" :key="i" :value="i">{{ p.join(' / ') }}%</option></select></label>
                 <Button class="w-full" variant="outline" :disabled="form.layout.sections.length>=50" @click="addSection">Add section</Button>
                 <p class="text-xs text-muted-foreground">Select a column to add blocks. {{ count }}/500 blocks.</p>
-                <div v-for="group in groups" :key="group" class="space-y-2"><h3 class="text-sm font-medium capitalize">{{ group }}</h3><template v-for="(definition,type) in catalog" :key="type"><Button v-if="definition.category===group" variant="outline" class="w-full justify-start" :disabled="!!section?.shared_section_id || !column || !definition.available || count>=500 || column.blocks.length>=50" @click="addBlock(type)">{{ definition.label }}{{ definition.available ? '' : ' (off)' }}</Button></template></div>
+                <CmsBlockLibrary :catalog="catalog" :disabled-reason="!column ? 'Select a column first.' : section?.shared_section_id ? 'Detach the shared section before adding blocks.' : count>=500 ? 'Page block limit reached.' : column.blocks.length>=50 ? 'Column block limit reached.' : ''" @add="addBlock" />
             </aside>
             <main class="min-w-0 space-y-3 rounded-lg border bg-muted/20 p-3">
                 <div class="flex flex-wrap justify-center gap-1"><Button v-for="d in devices" :key="d" size="sm" :variant="device===d?'default':'outline'" @click="device=d">{{ d }}</Button></div>
@@ -305,14 +319,17 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                         <div :style="cmsSectionOuter(resolvedStyle(s))"><div class="grid gap-2" :style="{...cmsSectionInner(resolvedStyle(s)),gap: resolvedStyle(s).gap === undefined ? undefined : `${resolvedStyle(s).gap}px`, gridTemplateColumns:gridColumns(s), minHeight: resolvedStyle(s).minHeight === undefined ? undefined : 'inherit', ...cmsLayoutAlignment(resolvedStyle(s),'section')}">
                             <div v-for="c in s.columns" :key="c.id" v-show="visible(c)" class="min-w-0 space-y-2 rounded border border-dashed p-2" :class="selectedColumn===c.id?'border-primary ring-1 ring-primary':''">
                                 <div class="flex flex-wrap items-center justify-between gap-1"><button type="button" class="text-left text-xs text-muted-foreground" @click="select(c)">Select column · {{ c.width }}% <span v-if="hidden(c)">· Hidden on {{ device }}</span></button><CmsElementToolbar scope="Column" :expanded="expandedToolbar==='Column:'+c.id" @toggle="toggleToolbar('Column:'+c.id)" :styles="stylesFor('Column')" :can-paste="canPasteStyle('Column')" :can-manage-shared="canManageSharedStyles" :locked="!!s.shared_section_id" :linked="!!c.style_preset_id" :can-duplicate="s.columns.length<4 && count+c.blocks.length<=500" :can-previous="s.columns.indexOf(c)>0" :can-next="s.columns.indexOf(c)<s.columns.length-1" :can-remove="s.columns.length>1" @duplicate="duplicateColumn(s,c)" @previous="moveColumn(s,c,-1)" @next="moveColumn(s,c,1)" @remove="removeColumn(s,c)" @save-style="toolbarAction(s,c,undefined,'saveStyle')" @manage="toolbarAction(s,c,undefined,'manage')" @copy="toolbarAction(s,c,undefined,'copy')" @paste="toolbarAction(s,c,undefined,'paste')" @load-style="(id,linked)=>toolbarAction(s,c,undefined,'loadStyle',id,linked)" @load-design="(id,linked)=>toolbarAction(s,c,undefined,'loadDesign',id,linked)"/></div>
-                                <div class="flex flex-col gap-2" :style="{...cmsStyle(resolvedStyle(c)), ...cmsLayoutAlignment(resolvedStyle(c),'column')}"><div v-for="(b,bi) in c.blocks" :key="b.id" v-show="visible(b)" class="space-y-1 rounded border p-2" :class="selectedBlock===b.id?'ring-2 ring-primary':''">
+                                <div class="flex flex-col gap-2" :style="{...cmsContentBox(resolvedStyle(c)), ...cmsLayoutAlignment(resolvedStyle(c),'column')}"><div v-for="(b,bi) in c.blocks" :key="b.id" v-show="visible(b)" class="space-y-1 rounded border p-2" :class="selectedBlock===b.id?'ring-2 ring-primary':''">
                                     <div class="flex flex-wrap items-center justify-between gap-1"><button type="button" class="text-left text-xs font-medium" @click="select(c,b)">{{ catalog[b.type]?.label ?? b.type }} <span v-if="hidden(b)" class="text-muted-foreground">· Hidden on {{ device }}</span></button><CmsElementToolbar scope="Block" :expanded="expandedToolbar==='Block:'+b.id" @toggle="toggleToolbar('Block:'+b.id)" :styles="stylesFor('Block')" :can-paste="canPasteStyle('Block')" :can-manage-shared="canManageSharedStyles" :locked="!!s.shared_section_id" :linked="!!b.style_preset_id" :can-duplicate="!!catalog[b.type]?.available && count<500 && c.blocks.length<50" :can-previous="bi>0" :can-next="bi<c.blocks.length-1" :can-remove="true" @duplicate="duplicateCanvasBlock(c,b)" @previous="move(c.blocks,bi,-1)" @next="move(c.blocks,bi,1)" @remove="removeBlock(c,b)" @save-style="toolbarAction(s,c,b,'saveStyle')" @manage="toolbarAction(s,c,b,'manage')" @copy="toolbarAction(s,c,b,'copy')" @paste="toolbarAction(s,c,b,'paste')" @load-style="(id,linked)=>toolbarAction(s,c,b,'loadStyle',id,linked)" @load-design="(id,linked)=>toolbarAction(s,c,b,'loadDesign',id,linked)"/></div>
-                                    <div class="cms-preview-content" :style="{...cmsStyle(resolvedStyle(b)), ...(resolvedStyle(b).horizontalAlign || resolvedStyle(b).verticalAlign ? {display:'flex',flexDirection:'column', ...cmsLayoutAlignment(resolvedStyle(b),'block')} : {})}"><p v-if="!catalog[b.type]?.available" class="text-xs text-muted-foreground">Feature unavailable — saved configuration retained.</p>
+                                    <div class="cms-preview-content" :style="{...cmsContentBox(resolvedStyle(b)), ...(resolvedStyle(b).horizontalAlign || resolvedStyle(b).verticalAlign ? {display:'flex',flexDirection:'column', ...cmsLayoutAlignment(resolvedStyle(b),'block')} : {})}"><p v-if="!catalog[b.type]?.available" class="text-xs text-muted-foreground">Feature unavailable — saved configuration retained.</p>
                                     <component v-else-if="b.type==='heading'" :is="`h${setting(b,'level')}`" class="break-words font-semibold" :style="{textAlign: String(resolvedStyle(b).textAlign || setting(b,'align') || 'left') as 'left' | 'center' | 'right',fontSize: resolvedStyle(b).fontSize ? `${resolvedStyle(b).fontSize}px` : `${Math.max(14,34-Number(setting(b,'level'))*4)}px`,fontWeight: resolvedStyle(b).fontWeight === undefined ? undefined : Number(resolvedStyle(b).fontWeight)}">{{ setting(b,'text') }}</component>
                                     <p v-else-if="b.type==='text'" class="whitespace-pre-wrap break-words text-sm" :style="{textAlign: String(resolvedStyle(b).textAlign || setting(b,'align') || 'left') as 'left' | 'center' | 'right',fontSize: resolvedStyle(b).fontSize ? `${resolvedStyle(b).fontSize}px` : undefined,fontWeight: resolvedStyle(b).fontWeight === undefined ? undefined : Number(resolvedStyle(b).fontWeight)}">{{ setting(b,'text') }}</p>
                                     <div v-else-if="b.type==='spacer'" class="bg-muted/30" :style="{height:`${setting(b,'height')}px`}" />
                                     <hr v-else-if="b.type==='divider'" />
                                     <CmsHomepageBlock v-else-if="['marketplace_search','statistics','advertisement'].includes(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" :statistics="Array.isArray(statistics)?{}:statistics" />
+                                    <CmsGalleryBlock v-else-if="galleryType(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" :device="device" />
+                                    <CmsInteractiveBlock v-else-if="interactiveType(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" :block-id="b.id" />
+                                    <CmsWebsiteBlock v-else-if="websiteBlockType(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" />
                                     <CmsStandardBlock v-else-if="standardTypes.includes(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" />
                                     <CmsDynamicBlock v-else-if="catalog[b.type]?.category==='dynamic'" :items="dynamicContent[b.type] ?? []" :limit="Number(setting(b,'limit'))" :device="device" />
                                     </div>
@@ -334,13 +351,16 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                 <p v-if="!designTarget" class="text-sm text-muted-foreground">Select a section, column or block to edit its content and design.</p>
                 <details v-if="block && designScope==='Block'" :key="`content-${block.id}`" class="rounded-lg border p-3" open><summary class="cursor-pointer font-semibold">{{ contentTitle }}</summary><div class="mt-3 space-y-3">
                 <template v-if="block">
+                    <CmsGalleryFields v-if="galleryType(block.type)" :key="block.id" :type="block.type" :settings="block.settings as Record<string,string|number|null>" :can-use-asset-library="canUseAssetLibrary" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
+                    <CmsInteractiveFields :can-use-asset-library="canUseAssetLibrary" v-if="interactiveType(block.type)" :key="block.id" :type="block.type" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
+                    <CmsWebsiteFields v-if="websiteBlockType(block.type)" :key="block.id" :type="block.type" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <label v-if="['heading','text'].includes(block.type)" class="block text-sm">Text<textarea :value="setting(block,'text')" rows="5" :maxlength="block.type==='heading'?500:20000" class="mt-1 w-full rounded border bg-background p-2" @input="update('text',$event)" /></label>
                     <label v-if="block.type==='heading'" class="block text-sm">Heading level<select :value="setting(block,'level')" class="mt-1 w-full rounded border bg-background p-2" @change="update('level',$event,true)"><option v-for="n in 6" :key="n" :value="n">H{{ n }}</option></select></label>
                     <label v-if="block.type==='spacer'" class="block text-sm">Height (px)<input type="number" min="0" max="400" :value="setting(block,'height')" class="mt-1 w-full rounded border bg-background p-2" @input="update('height',$event,true)" /></label>
                     <label v-if="catalog[block.type]?.category==='dynamic'" class="block text-sm">Item limit<input type="number" min="1" max="24" :value="setting(block,'limit')" class="mt-1 w-full rounded border bg-background p-2" @input="update('limit',$event,true)" /></label>
-                    <CmsRichText v-if="block.type==='rich_text'" :key="block.id" :model-value="String(setting(block,'html'))" @update:model-value="updateRichText" />
+                    <CmsRichTextModal :can-use-asset-library="canUseAssetLibrary" v-if="block.type==='rich_text'" :key="block.id" :model-value="String(setting(block,'html'))" @update:model-value="updateRichText" />
                     <label v-if="['hero','card','call_to_action'].includes(block.type)" class="block text-sm">Title<input :value="setting(block,'title')" maxlength="500" class="mt-1 w-full rounded border bg-background p-2" @input="update('title',$event)" /></label>
-                    <label v-if="['hero','card','call_to_action'].includes(block.type)" class="block text-sm">Description<textarea :value="setting(block,'description')" maxlength="2000" rows="4" class="mt-1 w-full rounded border bg-background p-2" @input="update('description',$event)" /></label>
+                    <CmsRichTextModal v-if="['hero','card','call_to_action'].includes(block.type)" :key="block.id+'-description'" title="Edit description" :model-value="String((block.settings as Record<string,string|number|null>).description_html ?? descriptionHtml(String(setting(block,'description'))))" :can-use-asset-library="canUseAssetLibrary" @update:model-value="v=>{if(block)(block.settings as Record<string,string|number|null>).description_html=v}" />
                     <details v-if="['image','video','hero','card'].includes(block.type)" :open="['image','video'].includes(block.type)" class="rounded border p-2"><summary class="cursor-pointer text-sm font-medium">Images &amp; media</summary><div class="mt-2 space-y-2">
                     <CmsImageField v-if="['image','hero','card'].includes(block.type)" :key="block.id" :model-value="String(setting(block,'src'))" :block-type="block.type" :can-use-asset-library="canUseAssetLibrary" @update:model-value="updateImage" />
                     <label v-if="['image','video','hero','card'].includes(block.type)" class="block text-sm">Media URL<input :value="setting(block,'src')" maxlength="2048" class="mt-1 w-full rounded border bg-background p-2" placeholder="/storage/image.png or https://…" @input="update('src',$event)" /></label>

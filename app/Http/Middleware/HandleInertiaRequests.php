@@ -83,6 +83,10 @@ class HandleInertiaRequests extends Middleware
 
             'page_help' => fn () => app(PageHelpContext::class)->forRequest($request),
 
+            'cms_footer' => fn () => app(\App\Services\Cms\FooterSelection::class)->publicPayload(),
+            'cms_navigation_appearance' => fn () => app(\App\Services\Cms\NavigationService::class)->publicAppearance(),
+            'cms_navigation' => fn () => app(\App\Services\Cms\NavigationService::class)->publicMenu($user),
+
             'public_page_navigation' => fn () => $this->publicPageNavigation(),
 
             'admin_tools' => fn () => app(AdminToolRegistry::class)->forUser($user),

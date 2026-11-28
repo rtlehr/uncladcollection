@@ -15,11 +15,15 @@ import {
 
 import NotificationBell from '@/components/Notifications/NotificationBell.vue';
 import PageHelpPanel from '@/components/PageHelp/PageHelpPanel.vue';
+import CmsNavigationMenu from '@/components/Public/CmsNavigationMenu.vue';
 import PublicCartMenu from '@/components/Public/PublicCartMenu.vue';
 import { login, register } from '@/routes';
 
 const page = usePage();
 const mobileMenuOpen = ref(false);
+const cmsMenu = computed(() => page.props.cms_navigation as InstanceType<typeof CmsNavigationMenu>['$props']['items'] | null | undefined);
+
+const cmsAppearance = computed(() => page.props.cms_navigation_appearance as import('@/types/cmsNavigation').NavigationAppearance | undefined);
 
 const pageHelp = computed(() => page.props.page_help as any);
 
@@ -108,8 +112,11 @@ onBeforeUnmount(() => {
 
             <nav
                 class="hidden items-center gap-8 text-sm font-medium lg:flex"
+                :class="cmsMenu != null && cmsAppearance?.desktop?.alignment ? 'min-w-0 flex-1' : ''"
                 aria-label="Primary navigation"
             >
+                <CmsNavigationMenu v-if="cmsMenu != null" :items="cmsMenu" :appearance="cmsAppearance" />
+                <template v-else>
                 <Link
                     v-if="featureEnabled('store')" href="/images"
                     class="transition hover:text-[var(--brand-accent)]"
@@ -137,6 +144,7 @@ onBeforeUnmount(() => {
                         {{ item.label }}
                     </Link>
                 </div>
+                </template>
             </nav>
 
             <div class="hidden items-center gap-3 lg:flex">
@@ -225,6 +233,8 @@ onBeforeUnmount(() => {
                 class="grid gap-1"
                 aria-label="Mobile navigation"
             >
+                <CmsNavigationMenu v-if="cmsMenu != null" :items="cmsMenu" :appearance="cmsAppearance" mobile @navigate="closeMenu" />
+                <template v-else>
                 <Link
                     v-if="featureEnabled('store')" href="/images"
                     class="flex min-h-12 items-center rounded-xl px-4 py-3 font-medium hover:bg-stone-100 dark:hover:bg-stone-900"
@@ -260,6 +270,7 @@ onBeforeUnmount(() => {
                     {{ item.label }}
                 </Link>
 
+                </template>
                 <Link
                     v-if="featureEnabled('asset_licensing')" href="/cart"
                     class="flex min-h-12 items-center rounded-xl px-4 py-3 font-medium hover:bg-stone-100 dark:hover:bg-stone-900"

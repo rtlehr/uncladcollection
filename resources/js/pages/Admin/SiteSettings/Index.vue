@@ -9,6 +9,7 @@ import { computed, ref, watch } from 'vue';
 import { homepageSections, normalizeHomepageOrder } from '@/lib/homepageLayout';
 
 import ConfirmActionDialog from '@/components/Shared/ConfirmActionDialog.vue';
+import CmsNavigationEditor from '@/components/admin/cms/CmsNavigationEditor.vue';
 import BrandingSettingsPanel from '@/components/admin/BrandingSettingsPanel.vue';
 import SiteSettingField from '@/components/admin/SiteSettingField.vue';
 import FormActions from '@/Components/Forms/FormActions.vue';
@@ -28,6 +29,9 @@ type SettingsGroupDefinition = {
 
 const props = defineProps<{
     settings: GroupedSiteSettings;
+    showNavigation: boolean;
+    navigation: InstanceType<typeof CmsNavigationEditor>['$props'];
+    footerSelection: { selectedId: number | null; activeId: number | null; canActivate: boolean; pages: Array<{id:number; title:string; slug:string}> };
     homepageSelection: { selectedId: number | null; activeId: number | null; canActivate: boolean; pages: Array<{id:number; title:string; slug:string}> };
     heroAssetOptions: Array<{
         value: string;
@@ -65,6 +69,15 @@ const groupDefinitions: Record<string, SettingsGroupDefinition> = {
             'Control homepage headlines, calls to action, visible sections, hero presentation, and featured content.',
     },
 
+    navigation: {
+        title: 'Navigation Manager',
+        description: 'Configure and publish your website navigation menus.',
+    },
+
+    footer_builder: {
+        title: 'Footer Builder',
+        description: 'Select a published CMS design for the website footer.',
+    },
     hero: {
         title: 'Homepage Hero',
         description:
@@ -132,6 +145,8 @@ const preferredGroupOrder = [
     'branding',
     'theme',
     'homepage',
+    'navigation',
+    'footer_builder',
     'hero',
     'commerce',
     'contact',
@@ -145,7 +160,7 @@ const preferredGroupOrder = [
 ];
 
 const orderedGroups = computed(() => {
-    const availableGroups = Object.keys(props.settings);
+    const availableGroups = [...new Set([...Object.keys(props.settings), 'navigation', 'footer_builder'])];
 
     return [...availableGroups].sort((first, second) => {
         const firstPosition = preferredGroupOrder.indexOf(first);
@@ -168,7 +183,7 @@ const orderedGroups = computed(() => {
 });
 
 const activeGroup = ref<GroupName>(
-    (orderedGroups.value[0] ?? '') as GroupName,
+    (props.showNavigation ? 'navigation' : orderedGroups.value[0] ?? '') as GroupName,
 );
 
 const form = useForm<{
@@ -379,6 +394,26 @@ function activateHomepage(): void {
     });
 }
 
+const footerChoice = ref(String(props.footerSelection.selectedId ?? ''));
+const footerConfirm = ref(false);
+const footerBusy = ref(false);
+const footerError = ref('');
+watch(() => props.footerSelection.selectedId, id => { footerChoice.value = String(id ?? ''); });
+function activateFooter(): void {
+    if (footerBusy.value || hasUnsavedChanges.value || form.processing) return;
+    footerBusy.value = true;
+    footerError.value = '';
+    router.post('/admin/site-settings/footer', {
+        public_page_id: footerChoice.value === '' ? null : Number(footerChoice.value),
+        expected_page_id: props.footerSelection.selectedId,
+    }, {
+        preserveScroll: true, preserveState: true,
+        onSuccess: () => { footerConfirm.value = false; },
+        onError: errors => { footerError.value = String(Object.values(errors)[0] ?? 'Unable to change footer.'); footerConfirm.value = false; },
+        onFinish: () => { footerBusy.value = false; },
+    });
+}
+
 function submit(): void {
     if (form.processing || !hasUnsavedChanges.value) return;
 
@@ -417,10 +452,7 @@ function submit(): void {
             description="Manage branding, homepage presentation, commerce preferences, contact information, SEO, social links, and other public site configuration."
         />
 
-        <form
-            class="space-y-6"
-            @submit.prevent="submit"
-        >
+        <div class="space-y-6">
             <div
                 class="overflow-hidden rounded-2xl border border-border bg-background shadow-sm"
             >
@@ -514,7 +546,9 @@ function submit(): void {
                                     <div
                                         class="mt-1 flex items-center gap-2 text-xs text-muted-foreground"
                                     >
-                                        <span>
+                                        <span v-if="groupName === 'navigation'">Manage website menus</span>
+                                        <span v-else-if="groupName === 'footer_builder'">Manage website footer</span>
+                                        <span v-else>
                                             {{
                                                 settings[groupName]
                                                     ?.length ?? 0
@@ -585,6 +619,7 @@ function submit(): void {
                                 </div>
 
                                 <div
+                                    v-if="activeGroup !== 'navigation' && activeGroup !== 'footer_builder'"
                                     class="shrink-0 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground"
                                 >
                                     {{ activeGroupSettings.length }}
@@ -597,7 +632,36 @@ function submit(): void {
                             </div>
                         </header>
 
-                        <div class="p-5 sm:p-7">
+                        <div v-show="activeGroup === 'navigation'" class="p-5 sm:p-7">
+                            <CmsNavigationEditor v-bind="navigation" />
+                        </div>
+                        <div v-show="activeGroup === 'footer_builder'" class="p-5 sm:p-7">
+                            <section v-if="activeGroup === 'footer_builder'" class="mb-8 space-y-3 rounded-lg border p-4">
+                                <h3 class="font-semibold">Active footer</h3>
+                                <p class="text-sm text-muted-foreground">{{ footerSelection.activeId ? 'A published CMS page is serving the website footer.' : 'The original footer is serving the website footer.' }} Create and publish a standard page in Public Pages to use as a footer design.</p>
+                                <p v-if="footerSelection.selectedId && !footerSelection.activeId" class="text-sm text-destructive">The selected CMS page is unavailable. The original footer is being used as a fallback.</p>
+                                <template v-if="footerSelection.canActivate">
+                                    <label for="footer-selection" class="block text-sm font-medium">Footer source</label>
+                                    <select id="footer-selection" v-model="footerChoice" class="w-full rounded-md border bg-background p-2 text-sm" :disabled="footerBusy || form.processing">
+                                        <option value="">Original footer</option>
+                                        <option v-if="footerSelection.selectedId && !footerSelection.pages.some(p => p.id === footerSelection.selectedId)" :value="String(footerSelection.selectedId)" disabled>Unavailable CMS page</option>
+                                        <option v-for="page in footerSelection.pages" :key="page.id" :value="String(page.id)">{{ page.title }} ( /{{ page.slug }} )</option>
+                                    </select>
+                                    <p v-if="!footerSelection.pages.length" class="text-sm text-muted-foreground">Publish a standard page in the CMS Page Builder to make it available here.</p>
+                                    <p v-if="hasUnsavedChanges" class="text-sm text-muted-foreground">Save your other Site Settings changes before switching the footer.</p>
+                                    <button type="button" class="rounded-md border px-3 py-2 text-sm disabled:opacity-50" :disabled="footerBusy || form.processing || hasUnsavedChanges || footerChoice === String(footerSelection.selectedId ?? '')" @click="footerConfirm = true">Apply footer selection</button>
+                                    <p v-if="footerError" class="text-sm text-destructive">{{ footerError }}</p>
+                                    <ConfirmActionDialog v-model:open="footerConfirm" title="Change the active footer?" :description="footerChoice ? 'The selected published CMS page will immediately serve as the website footer. Draft changes remain private.' : 'The original footer will immediately serve as the website footer. Your CMS designs and revisions are preserved.'" confirm-label="Change footer" :loading="footerBusy" @confirm="activateFooter" />
+                                </template>
+                                <p v-else class="text-sm text-muted-foreground">Changing the footer also requires CMS management and publishing permissions.</p>
+                                <a v-if="footerSelection.canActivate && footerSelection.pages.find(p => String(p.id) === footerChoice)" :href="`/admin/public-pages/${footerSelection.pages.find(p => String(p.id) === footerChoice)?.slug}/builder`" class="block text-sm underline">Edit selected design in Page Builder</a>
+                                <a v-if="footerSelection.canActivate && footerSelection.pages.find(p => String(p.id) === footerChoice)" :href="`/admin/public-pages/${footerSelection.pages.find(p => String(p.id) === footerChoice)?.slug}/builder/preview`" target="_blank" rel="noopener" class="block text-sm underline">Preview saved design draft</a>
+                                <a v-if="footerSelection.canActivate" href="/admin/public-pages" class="block text-sm underline">Manage or create footer designs</a>
+                                <a href="/" target="_blank" rel="noopener" class="block text-sm underline">View website footer ↗</a>
+                                <p class="text-xs text-muted-foreground">The original footer settings are retained for fallback. The selected design is also a regular public page.</p>
+                            </section>
+                        </div>
+                        <form v-show="activeGroup !== 'navigation' && activeGroup !== 'footer_builder'" class="p-5 sm:p-7" @submit.prevent="submit">
                             <section v-if="activeGroup === 'homepage'" class="mb-8 space-y-3 rounded-lg border p-4">
                                 <h3 class="font-semibold">Active homepage</h3>
                                 <p class="text-sm text-muted-foreground">{{ homepageSelection.activeId ? 'A published CMS page is serving the root URL.' : 'The original homepage is serving the root URL.' }} Manage CMS content in Public Pages.</p>
@@ -697,19 +761,20 @@ function submit(): void {
                                     appear here automatically.
                                 </p>
                             </div>
-                        </div>
+                        </form>
                     </section>
                 </div>
             </div>
-
-            <FormActions
-                submit-label="Save Settings"
-                processing-label="Saving..."
-                :processing="form.processing"
-                :disabled="!hasUnsavedChanges"
-                :show-cancel="false"
-                sticky
-            />
-        </form>
+            <form v-show="activeGroup !== 'navigation' && activeGroup !== 'footer_builder'" @submit.prevent="submit">
+                <FormActions
+                    submit-label="Save Settings"
+                    processing-label="Saving..."
+                    :processing="form.processing"
+                    :disabled="!hasUnsavedChanges"
+                    :show-cancel="false"
+                    sticky
+                />
+            </form>
+        </div>
     </div>
 </template>

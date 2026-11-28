@@ -75,6 +75,7 @@ class PageVersionService
             $locked = PublicPage::query()->lockForUpdate()->findOrFail($page->id);
             $this->assertStandard($locked);
             app(HomepageSelection::class)->assertNotActive($locked);
+            app(FooterSelection::class)->assertNotActive($locked);
             $published = $this->latestPublished($locked);
             if ($published?->id !== $expectedPublishedId || !$locked->isPublished()) {
                 throw ValidationException::withMessages(['layout' => 'Publication has changed. Reload before unpublishing.']);

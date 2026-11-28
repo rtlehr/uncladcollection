@@ -73,12 +73,75 @@ class LayoutValidator
                         $rules["$bp.settings.$key"] = $rule;
                     }
                     Validator::make(['layout' => $layout], $rules)->validate();
-                    if ($block['type'] === 'rich_text') {
-                        // A deliberately narrow subset; no links, media, styles or executable HTML.
+                    if (in_array($block['type'], ['gallery','carousel'], true)) {
+                        $images = json_decode($block['settings']['items'], true);
+                        Validator::make(['images'=>$images], [
+                            'images'=>['present','array','list','max:40'],
+                            'images.*'=>['required','array:src,alt,caption'],
+                            'images.*.src'=>['present','nullable','string','max:2048', 'regex:~\\A(?:https://[^\\s\\\\]+|/(?!/)[^\\s\\\\]*)\\z~i'],
+                            'images.*.alt'=>['present','nullable','string','max:500'],
+                            'images.*.caption'=>['present','nullable','string','max:500'],
+                        ])->validate();
+                    }
+                    if ($block['type'] === 'navigation_links') {
+                        $lines = preg_split('/\R/u', trim((string) ($block['settings']['links'] ?? '')), -1, PREG_SPLIT_NO_EMPTY);
+                        if (count($lines) > 40) {
+                            throw ValidationException::withMessages(["$bp.settings.links" => 'At most 40 custom links are allowed.']);
+                        }
+                        foreach ($lines as $line) {
+                            $parts = array_map('trim', explode('|', $line, 2));
+                            if (count($parts) !== 2 || $parts[0] === '' || mb_strlen($parts[0]) > 120 || ! preg_match('~\A(?:https://[^\s\\\\]+|/(?!/)[^\s\\\\]*)\z~i', $parts[1])) {
+                                throw ValidationException::withMessages(["$bp.settings.links" => 'Enter one label | HTTPS or local URL per line.']);
+                            }
+                        }
+                    }
+                    if (in_array($block['type'], ['faq','accordion','tabs'], true)) {
+                        $items = json_decode($block['settings']['items'], true);
+                        Validator::make(['items'=>$items], [
+                            'items'=>['required','array','list','min:1','max:20'],
+                            'items.*'=>['required','array:label,html'],
+                            'items.*.label'=>['required','string','max:300'],
+                            'items.*.html'=>['present','nullable','string','max:5000'],
+                        ])->validate();
                         $config = \HTMLPurifier_Config::createDefault();
-                        $config->set('HTML.Allowed', 'p,br,strong,b,em,i,s,blockquote,ul,ol,li,h1,h2,h3,h4,h5,h6,code,pre,hr');
+                        $config->set('HTML.DefinitionID', 'cms-rich-text-v2');
+                        $config->set('HTML.DefinitionRev', 1);
                         $config->set('Cache.DefinitionImpl', null);
-                        $layout['sections'][$si]['columns'][$ci]['blocks'][$bi]['settings']['html'] = (new \HTMLPurifier($config))->purify((string) ($block['settings']['html'] ?? ''));
+                        $config->set('HTML.Allowed', 'p[style],br,strong,b,em,i,s,strike,u,mark,blockquote,ul,ol[start],li,h1[style],h2[style],h3[style],h4[style],h5[style],h6[style],code,pre,hr,a[href|title],img[src|alt|title]');
+                        $config->set('CSS.AllowedProperties', ['text-align']);
+                        $config->set('URI.AllowedSchemes', ['https'=>true,'mailto'=>true,'tel'=>true]);
+                        // Relative CMS media and page URLs must use an allowed default scheme.
+                        $config->set('URI.DefaultScheme', 'https');
+                        if ($definition = $config->maybeGetRawHTMLDefinition()) {
+                            $definition->addElement('mark', 'Inline', 'Inline', 'Common');
+                        }
+                        $purifier = new \HTMLPurifier($config);
+                        foreach ($items as &$item) {
+                            $item['html'] = $purifier->purify((string) ($item['html'] ?? ''));
+                        }
+                        unset($item);
+                        $encoded = json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                        if (mb_strlen($encoded) > 120000) {
+                            throw ValidationException::withMessages(["$bp.settings.items" => 'Interactive content is too large.']);
+                        }
+                        $layout['sections'][$si]['columns'][$ci]['blocks'][$bi]['settings']['items'] = $encoded;
+                    }
+                    if ($block['type'] === 'rich_text' || (in_array($block['type'], ['hero','card','call_to_action'], true) && isset($block['settings']['description_html']))) {
+                        // Allow the CMS editor formatting subset; executable HTML remains forbidden.
+                        $config = \HTMLPurifier_Config::createDefault();
+                        $config->set('HTML.DefinitionID', 'cms-rich-text-v2');
+                        $config->set('HTML.DefinitionRev', 1);
+                        $config->set('Cache.DefinitionImpl', null);
+                        $config->set('HTML.Allowed', 'p[style],br,strong,b,em,i,s,strike,u,mark,blockquote,ul,ol[start],li,h1[style],h2[style],h3[style],h4[style],h5[style],h6[style],code,pre,hr,a[href|title],img[src|alt|title]');
+                        $config->set('CSS.AllowedProperties', ['text-align']);
+                        $config->set('URI.AllowedSchemes', ['https'=>true,'mailto'=>true,'tel'=>true]);
+                        // Relative CMS media and page URLs must use an allowed default scheme.
+                        $config->set('URI.DefaultScheme', 'https');
+                        if ($definition = $config->maybeGetRawHTMLDefinition()) {
+                            $definition->addElement('mark', 'Inline', 'Inline', 'Common');
+                        }
+                        $key = $block['type'] === 'rich_text' ? 'html' : 'description_html';
+                        $layout['sections'][$si]['columns'][$ci]['blocks'][$bi]['settings'][$key] = (new \HTMLPurifier($config))->purify((string) ($block['settings'][$key] ?? ''));
                     }
                 }
             }
