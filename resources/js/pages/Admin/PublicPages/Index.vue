@@ -197,7 +197,10 @@ function importSeed(event: Event): void {
                             </td>
 
                             <td class="p-4">
-                                <div class="flex justify-end gap-2">
+                                <div class="flex flex-wrap justify-end gap-2">
+                                    <Button variant="outline" size="sm" as-child>
+                                        <Link :href="`/admin/public-pages/${page.slug}/builder`">Page Builder</Link>
+                                    </Button>
                                     <Button
                                         v-if="page.status === 'published'"
                                         size="icon"

@@ -51,6 +51,11 @@ class PublicPage extends Model
     public function faqItems(): HasMany { return $this->hasMany(PublicPageFaqItem::class)->orderBy('sort_order')->orderBy('id'); }
     public function activeFaqItems(): HasMany { return $this->faqItems()->where('is_active', true); }
 
+    public function cmsVersions(): HasMany
+    {
+        return $this->hasMany(CmsPageVersion::class);
+    }
+
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('status', self::STATUS_PUBLISHED)->where('is_active', true)

@@ -492,8 +492,15 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             ->middleware('permission:manage_downloads')
             ->name('downloads.show');
 
+        Route::get('/cms-media', [\App\Http\Controllers\Admin\CmsMediaController::class, 'index'])->middleware('permission:manage_public_pages')->name('cms-media.index');
+        Route::post('/cms-media', [\App\Http\Controllers\Admin\CmsMediaController::class, 'store'])->middleware(['permission:manage_public_pages', 'throttle:30,1'])->name('cms-media.store');
+        Route::get('/cms-media/assets', [\App\Http\Controllers\Admin\CmsMediaController::class, 'assets'])->middleware('permission:manage_public_pages')->name('cms-media.assets');
+
         Route::get('/public-pages/export', [PublicPageTransferController::class, 'export'])->name('public-pages.export');
         Route::post('/public-pages/import', [PublicPageTransferController::class, 'import'])->name('public-pages.import');
+
+        Route::get('/public-pages/{publicPage}/builder', [\App\Http\Controllers\Admin\CmsBuilderController::class, 'edit'])->middleware('permission:manage_public_pages')->name('public-pages.builder.edit');
+        Route::put('/public-pages/{publicPage}/builder', [\App\Http\Controllers\Admin\CmsBuilderController::class, 'update'])->middleware('permission:manage_public_pages')->name('public-pages.builder.update');
 
         Route::resource('public-pages', PublicPageController::class)
             ->parameters(['public-pages' => 'publicPage'])

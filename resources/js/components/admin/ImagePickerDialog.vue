@@ -18,6 +18,9 @@ export interface LibraryImage {
 
 const props = defineProps<{
     open: boolean;
+    endpoint?: string;
+    heading?: string;
+    description?: string;
 }>();
 
 const emit = defineEmits<{
@@ -29,17 +32,23 @@ const search = ref('');
 const images = ref<LibraryImage[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
+const page = ref(1);
+const hasMore = ref(false);
+let requestId = 0;
 
 watch(
     () => props.open,
     async (isOpen) => {
         if (isOpen) {
+            if (props.endpoint) search.value = '';
             await searchImages();
         }
     }
 );
 
-async function searchImages() {
+async function searchImages(nextPage = 1) {
+    const current = ++requestId;
+    page.value = nextPage;
     loading.value = true;
     error.value = null;
 
@@ -50,12 +59,14 @@ async function searchImages() {
             params.append('search', search.value.trim());
         }
 
-        const response = await fetch(`/admin/blog-posts/image-library?${params.toString()}`, {
+        params.set('page', String(nextPage));
+        const response = await fetch(`${props.endpoint ?? '/admin/blog-posts/image-library'}?${params.toString()}`, {
             headers: {
                 Accept: 'application/json',
             },
         });
 
+        if (current !== requestId) return;
         if (!response.ok) {
             const data = await response.json().catch(() => null);
             error.value =
@@ -67,14 +78,17 @@ async function searchImages() {
 
         const data = await response.json();
 
+        if (current !== requestId) return;
         images.value = data.images ?? [];
+        hasMore.value = Boolean(data.has_more);
     } catch (exception) {
+        if (current !== requestId) return;
         error.value =
             exception instanceof Error
                 ? exception.message
                 : 'Unable to load image library.';
     } finally {
-        loading.value = false;
+        if (current === requestId) loading.value = false;
     }
 }
 
@@ -97,11 +111,11 @@ function selectImage(image: LibraryImage) {
                 <div>
                     <h3 class="flex items-center gap-2 text-lg font-semibold">
                         <Images class="h-5 w-5" />
-                        Choose From Asset Library
+                        {{ heading ?? 'Choose From Asset Library' }}
                     </h3>
 
                     <p class="text-sm text-muted-foreground">
-                        Choose an Asset image, then crop it before inserting it into the article.
+                        {{ description ?? 'Choose an Asset image, then crop it before inserting it into the article.' }}
                     </p>
                 </div>
 
@@ -119,11 +133,11 @@ function selectImage(image: LibraryImage) {
                             v-model="search"
                             class="pl-9"
                             placeholder="Search by title, slug, or photographer..."
-                            @keyup.enter="searchImages"
+                            @keyup.enter="searchImages()"
                         />
                     </div>
 
-                    <Button type="button" @click="searchImages">
+                    <Button type="button" @click="searchImages()">
                         Search
                     </Button>
                 </div>
@@ -138,11 +152,11 @@ function selectImage(image: LibraryImage) {
                 </div>
 
                 <div v-else-if="loading" class="py-12 text-center text-sm text-muted-foreground">
-                    Loading assets...
+                    Loading images...
                 </div>
 
                 <div v-else-if="images.length === 0" class="py-12 text-center text-sm text-muted-foreground">
-                    No previewable Asset images found.
+                    No matching images found.
                 </div>
 
                 <div v-else class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -151,7 +165,7 @@ function selectImage(image: LibraryImage) {
                         :key="image.id"
                         type="button"
                         class="overflow-hidden rounded-md border bg-card text-left shadow-sm transition hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        title="Select and edit this Asset image"
+                        title="Select this image"
                         @click="selectImage(image)"
                     >
                         <div class="aspect-[4/3] bg-muted">
@@ -176,11 +190,16 @@ function selectImage(image: LibraryImage) {
                             </div>
 
                             <div class="text-xs text-muted-foreground">
-                                {{ image.photographer ?? 'Unknown photographer' }}
+                                {{ image.photographer ?? '' }}
                             </div>
                         </div>
                     </button>
                 </div>
+            </div>
+            <div v-if="endpoint && (page > 1 || hasMore)" class="flex items-center justify-center gap-3 border-t p-2">
+                <Button variant="outline" :disabled="loading || page <= 1" @click="searchImages(page - 1)">Previous</Button>
+                <span class="text-sm">Page {{ page }}</span>
+                <Button variant="outline" :disabled="loading || !hasMore" @click="searchImages(page + 1)">Next</Button>
             </div>
         </div>
     </div>
