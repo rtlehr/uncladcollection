@@ -492,6 +492,20 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             ->middleware('permission:manage_downloads')
             ->name('downloads.show');
 
+        Route::prefix('cms-style-presets')->name('cms-style-presets.')->middleware('permission:manage_public_pages')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'index'])->name('index');
+            Route::post('/', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'store'])->name('store');
+            Route::put('/{preset}', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'update'])->whereNumber('preset')->name('update');
+            Route::delete('/{preset}', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'destroy'])->whereNumber('preset')->name('destroy');
+        });
+
+        Route::prefix('cms-templates')->name('cms-templates.')->middleware('permission:manage_public_pages')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'index'])->name('index');
+            Route::post('/', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'store'])->name('store');
+            Route::put('/{template}', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'update'])->whereNumber('template')->name('update');
+            Route::delete('/{template}', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'destroy'])->whereNumber('template')->name('destroy');
+        });
+
         Route::get('/cms-media', [\App\Http\Controllers\Admin\CmsMediaController::class, 'index'])->middleware('permission:manage_public_pages')->name('cms-media.index');
         Route::post('/cms-media', [\App\Http\Controllers\Admin\CmsMediaController::class, 'store'])->middleware(['permission:manage_public_pages', 'throttle:30,1'])->name('cms-media.store');
         Route::get('/cms-media/assets', [\App\Http\Controllers\Admin\CmsMediaController::class, 'assets'])->middleware('permission:manage_public_pages')->name('cms-media.assets');

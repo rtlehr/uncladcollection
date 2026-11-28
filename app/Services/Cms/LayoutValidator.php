@@ -16,14 +16,14 @@ class LayoutValidator
             'layout' => ['required', 'array:schema_version,sections'],
             'layout.schema_version' => ['required', 'integer', 'in:1'],
             'layout.sections' => ['present', 'array', 'list', 'max:50'],
-            'layout.sections.*' => ['required', 'array:id,columns,style'],
+            'layout.sections.*' => ['required', 'array:id,columns,style,responsive'],
             'layout.sections.*.id' => ['required', 'uuid'],
             'layout.sections.*.columns' => ['required', 'array', 'list', 'min:1', 'max:4'],
-            'layout.sections.*.columns.*' => ['required', 'array:id,width,blocks,style'],
+            'layout.sections.*.columns.*' => ['required', 'array:id,width,blocks,style,responsive'],
             'layout.sections.*.columns.*.id' => ['required', 'uuid'],
             'layout.sections.*.columns.*.width' => ['required', 'integer', 'between:1,100'],
             'layout.sections.*.columns.*.blocks' => ['present', 'array', 'list', 'max:50'],
-            'layout.sections.*.columns.*.blocks.*' => ['required', 'array:id,type,settings,style'],
+            'layout.sections.*.columns.*.blocks.*' => ['required', 'array:id,type,settings,style,responsive'],
             'layout.sections.*.columns.*.blocks.*.id' => ['required', 'uuid'],
             'layout.sections.*.columns.*.blocks.*.type' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys($definitions))],
             'layout.sections.*.columns.*.blocks.*.settings' => ['present', 'array'],
@@ -43,6 +43,7 @@ class LayoutValidator
             $path = "layout.sections.$si";
             $register($section['id'], "$path.id");
             $styles->validate($section, $path);
+            $styles->validateResponsive($section, $path, count($section['columns']));
             if (array_sum(array_column($section['columns'], 'width')) !== 100) {
                 throw ValidationException::withMessages(["$path.columns" => 'Column widths must total 100 percent.']);
             }
@@ -50,10 +51,12 @@ class LayoutValidator
                 $cp = "$path.columns.$ci";
                 $register($column['id'], "$cp.id");
                 $styles->validate($column, $cp);
+                $styles->validateResponsive($column, $cp);
                 foreach ($column['blocks'] as $bi => $block) {
                     $bp = "$cp.blocks.$bi";
                     $register($block['id'], "$bp.id");
                     $styles->validate($block, $bp);
+                    $styles->validateResponsive($block, $bp);
                     if (++$count > 500) {
                         throw ValidationException::withMessages(['layout.sections' => 'A page may contain at most 500 blocks.']);
                     }
