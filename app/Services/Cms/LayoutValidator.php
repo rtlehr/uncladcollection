@@ -73,6 +73,105 @@ class LayoutValidator
                         $rules["$bp.settings.$key"] = $rule;
                     }
                     Validator::make(['layout' => $layout], $rules)->validate();
+                    if ($block['type'] === 'locations') {
+                        $locations=json_decode($block['settings']['items'],true);
+                        Validator::make(['locations'=>$locations], [
+                            'locations'=>['present','array','list','max:20'],
+                            'locations.*'=>['required','array:name,address,latitude,longitude,phone,hours,description'],
+                            'locations.*.name'=>['required','string','max:200'],
+                            'locations.*.address'=>['present','nullable','string','max:500'],
+                            'locations.*.latitude'=>['present','nullable','numeric','between:-85,85'],
+                            'locations.*.longitude'=>['present','nullable','numeric','between:-180,180'],
+                            'locations.*.phone'=>['present','nullable','string','max:100'],
+                            'locations.*.hours'=>['present','nullable','string','max:500'],
+                            'locations.*.description'=>['present','nullable','string','max:1000'],
+                        ])->validate();
+                        foreach ($locations as $location) {
+                            if (filled($location['latitude']) !== filled($location['longitude']) || (!filled($location['address']) && !filled($location['latitude']))) {
+                                throw ValidationException::withMessages(["$bp.settings.items"=>'Provide an address or both coordinates.']);
+                            }
+                        }
+                    }
+                    if ($block['type'] === 'events') {
+                        $events = json_decode($block['settings']['items'], true);
+                        Validator::make(['events'=>$events], [
+                            'events'=>['present','array','list','max:30'],
+                            'events.*'=>['required','array:title,description,start,end,offset,location,src,alt,button_label,button_url'],
+                            'events.*.title'=>['required','string','max:200'],
+                            'events.*.description'=>['present','nullable','string','max:2000'],
+                            'events.*.start'=>['required','date_format:Y-m-d\TH:i'],
+                            'events.*.end'=>['present','nullable','date_format:Y-m-d\TH:i'],
+                            'events.*.offset'=>$definitions['countdown']['fields']['offset'],
+                            'events.*.location'=>['present','nullable','string','max:300'],
+                            'events.*.src'=>$definitions['image']['fields']['src'],
+                            'events.*.alt'=>['present','nullable','string','max:500'],
+                            'events.*.button_label'=>['present','nullable','string','max:120'],
+                            'events.*.button_url'=>$definitions['image']['fields']['src'],
+                        ])->validate();
+                        foreach ($events as $event) {
+                            $offset=$event['offset'];
+                            $minutes=((int) substr($offset,1,2)*60+(int) substr($offset,4,2))*($offset[0]==='-'?-1:1);
+                            if ($minutes < -720 || $minutes > 840 || (int) substr($event['start'],0,4)<1970 || (filled($event['end']) && $event['end'] < $event['start'])) {
+                                throw ValidationException::withMessages(["$bp.settings.items"=>'Choose valid event dates and UTC offset; end must not precede start.']);
+                            }
+                            if (filled($event['button_label']) !== filled($event['button_url'])) {
+                                throw ValidationException::withMessages(["$bp.settings.items"=>'Provide both button label and URL, or neither.']);
+                            }
+                        }
+                    }
+                    if ($block['type'] === 'countdown') {
+                        $settings = $block['settings'];
+                        $offset = $settings['offset'];
+                        $minutes = ((int) substr($offset, 1, 2) * 60 + (int) substr($offset, 4, 2)) * ($offset[0] === '-' ? -1 : 1);
+                        if ($minutes < -720 || $minutes > 840) {
+                            throw ValidationException::withMessages(["$bp.settings.offset" => 'Choose an offset between UTC−12 and UTC+14.']);
+                        }
+                        if (! array_filter(array_intersect_key($settings, array_flip(['show_days','show_hours','show_minutes','show_seconds'])))) {
+                            throw ValidationException::withMessages(["$bp.settings.show_seconds" => 'Select at least one countdown unit.']);
+                        }
+                        if (filled($settings['button_label'] ?? null) !== filled($settings['button_url'] ?? null)) {
+                            throw ValidationException::withMessages(["$bp.settings.button_url" => 'Provide both button label and URL, or neither.']);
+                        }
+                        if (filled($settings['target'] ?? null) && ((int) substr($settings['target'],0,4) < 1970 || (int) substr($settings['target'],0,4) > 9999)) {
+                            throw ValidationException::withMessages(["$bp.settings.target" => 'Choose a date from 1970 through 9999.']);
+                        }
+                    }
+                    if ($block['type'] === 'pricing_table') {
+                        $plans = json_decode($block['settings']['items'], true);
+                        Validator::make(['plans'=>$plans], [
+                            'plans'=>['present','array','list','max:8'],
+                            'plans.*'=>['required','array:name,price,period,description,features,highlighted,badge,button_label,button_url'],
+                            'plans.*.name'=>['required','string','max:150'],
+                            'plans.*.price'=>['required','string','max:100'],
+                            'plans.*.period'=>['present','nullable','string','max:100'],
+                            'plans.*.description'=>['present','nullable','string','max:1000'],
+                            'plans.*.features'=>['present','array','list','max:30'],
+                            'plans.*.features.*'=>['required','array:label,included'],
+                            'plans.*.features.*.label'=>['required','string','max:300'],
+                            'plans.*.features.*.included'=>['required','boolean'],
+                            'plans.*.highlighted'=>['required','boolean'],
+                            'plans.*.badge'=>['present','nullable','string','max:100'],
+                            'plans.*.button_label'=>['present','nullable','string','max:120'],
+                            'plans.*.button_url'=>$definitions['image']['fields']['src'],
+                        ])->validate();
+                        foreach ($plans as $plan) {
+                            if (filled($plan['button_label']) !== filled($plan['button_url'])) {
+                                throw ValidationException::withMessages(["$bp.settings.items"=>'Provide both button label and URL, or neither.']);
+                            }
+                        }
+                    }
+                    if ($block['type'] === 'testimonials') {
+                        $items = json_decode($block['settings']['items'], true);
+                        Validator::make(['items'=>$items], [
+                            'items'=>['present','array','list','max:20'],
+                            'items.*'=>['required','array:quote,name,role,src,rating'],
+                            'items.*.quote'=>['required','string','max:3000'],
+                            'items.*.name'=>['required','string','max:150'],
+                            'items.*.role'=>['present','nullable','string','max:200'],
+                            'items.*.src'=>$definitions['image']['fields']['src'],
+                            'items.*.rating'=>['present','nullable','integer','between:1,5'],
+                        ])->validate();
+                    }
                     if (in_array($block['type'], ['gallery','carousel'], true)) {
                         $images = json_decode($block['settings']['items'], true);
                         Validator::make(['images'=>$images], [

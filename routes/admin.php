@@ -505,6 +505,7 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             Route::get('/', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'index'])->name('index');
             Route::get('/export', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'export'])->middleware('permission:export_cms_form_submissions')->name('export');
             Route::get('/excel', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'excel'])->middleware('permission:export_cms_form_submissions')->name('excel');
+            Route::post('/{submission}/delivery/{attempt}/retry', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'retryDelivery'])->whereNumber(['submission','attempt'])->middleware(['permission:manage_cms_form_submissions','throttle:10,1'])->name('retry-delivery');
             Route::post('/{submission}/ticket', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'ticket'])->whereNumber('submission')->middleware('permission:manage_cms_form_submissions')->name('ticket');
             Route::get('/{submission}/attachments/{attachment}', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'attachment'])->whereNumber(['submission','attachment'])->name('attachment');
             Route::get('/{submission}', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'show'])->whereNumber('submission')->name('show');

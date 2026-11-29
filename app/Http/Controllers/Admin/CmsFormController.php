@@ -39,7 +39,7 @@ class CmsFormController extends Controller
             abort_if($form->archived_at,409);
             $old=$form->versions()->where('revision',$form->revision)->firstOrFail()->definition;
             if (!$request->user()->hasPermission('publish_cms_forms')) {
-                abort_unless(($definition['notifications']??[])===($old['notifications']??[]),403);
+                abort_unless(($definition['notifications']??[])===($old['notifications']??[]) && ($definition['availability']??[])===($old['availability']??[]),403);
             }
             $revision=$form->revision+1;
             $form->versions()->create(['revision'=>$revision,'definition'=>$definition,'created_by_user_id'=>$request->user()->id]);
@@ -74,7 +74,7 @@ class CmsFormController extends Controller
         $copy=DB::transaction(function () use ($request,$form) {
             $form=CmsForm::whereKey($form->id)->lockForUpdate()->firstOrFail();
             $definition=$form->versions()->where('revision',$form->revision)->firstOrFail()->definition;
-            unset($definition['notifications']);
+            unset($definition['notifications'],$definition['availability']);
             $definition['title']=Str::limit($definition['title'],140,'').' (copy)';
             $ids=[];
             foreach ($definition['fields'] as &$field) { $old=$field['id']; $field['id']=(string)Str::uuid(); $ids[$old]=$field['id']; }

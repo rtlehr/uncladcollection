@@ -6,6 +6,37 @@ $align = ['nullable', 'in:left,center,right'];
 $interactive = ['items' => ['required','string','max:120000'], 'initial' => ['required','in:first,none'], 'multiple' => ['required','integer','in:0,1'], 'icon' => ['required','in:chevron,plus'], 'label_color' => ['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'], 'body_color' => ['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'], 'label_background' => ['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'], 'body_background' => ['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'], 'label_size' => ['required','integer','between:10,40'], 'body_size' => ['required','integer','between:10,40'], 'gap' => ['required','integer','between:0,40']];
 $gallery = ['items'=>['required','string','max:150000'], 'mode'=>['required','in:grid,masonry'], 'desktop_columns'=>['required','integer','between:1,6'], 'tablet_columns'=>['required','integer','between:1,4'], 'mobile_columns'=>['required','integer','between:1,2'], 'gap'=>['required','integer','between:0,40'], 'ratio'=>['required','in:square,landscape,portrait,natural'], 'lightbox'=>['required','integer','in:0,1'], 'captions'=>['required','integer','in:0,1'], 'thumbnails'=>['required','integer','in:0,1']];
 return [
+    'locations'=>['label'=>'Maps & Locations','category'=>'presentation','requires'=>[],'fields'=>[
+        'items'=>['required','string','max:50000'], 'layout'=>['required','in:map,details,cards'],
+        'provider'=>['required','in:osm,google'], 'height'=>['required','integer','between:200,700'], 'zoom'=>['required','integer','between:3,18'],
+        'click_to_load'=>['required','integer','in:0,1'],
+    ]],
+    'events'=>['label'=>'Events','category'=>'presentation','requires'=>[],'fields'=>[
+        'items'=>['required','string','max:160000'], 'filter'=>['required','in:all,upcoming'], 'sort'=>['required','in:manual,date'],
+        'desktop_columns'=>['required','integer','between:1,4'], 'tablet_columns'=>['required','integer','between:1,3'], 'mobile_columns'=>['required','integer','between:1,2'], 'gap'=>['required','integer','between:0,40'],
+        'card_background'=>['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'],
+    ]],
+    'countdown'=>['label'=>'Countdown Timer','category'=>'presentation','requires'=>[],'fields'=>[
+        'target'=>['present','nullable','date_format:Y-m-d\TH:i'], 'offset'=>['required','regex:/\A(?:[+-](?:0[0-9]|1[0-4]):(?:00|15|30|45))\z/'],
+        'heading'=>['nullable','string','max:300'], 'expired_message'=>['nullable','string','max:500'],
+        'expired_behavior'=>['required','in:message,zero,hide'], 'show_days'=>['required','integer','in:0,1'], 'show_hours'=>['required','integer','in:0,1'], 'show_minutes'=>['required','integer','in:0,1'], 'show_seconds'=>['required','integer','in:0,1'],
+        'variant'=>['required','in:tiles,plain'], 'align'=>$align, 'gap'=>['required','integer','between:0,40'],
+        'number_color'=>['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'], 'tile_background'=>['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'],
+        'button_label'=>['nullable','string','max:120'], 'button_url'=>['nullable',...array_slice($url,1)], 'button_when'=>['required','in:always,before,after'],
+    ]],
+    'pricing_table'=>['label'=>'Pricing Table','category'=>'presentation','requires'=>[],'fields'=>[
+        'items'=>['required','string','max:100000'], 'desktop_columns'=>['required','integer','between:1,4'],
+        'tablet_columns'=>['required','integer','between:1,3'], 'mobile_columns'=>['required','integer','between:1,2'],
+        'gap'=>['required','integer','between:0,40'], 'align'=>$align,
+        'card_background'=>['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'], 'accent_color'=>['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'],
+    ]],
+    'testimonials'=>['label'=>'Testimonials','category'=>'presentation','requires'=>[],'fields'=>[
+        'items'=>['required','string','max:100000'], 'desktop_columns'=>['required','integer','between:1,4'],
+        'tablet_columns'=>['required','integer','between:1,3'], 'mobile_columns'=>['required','integer','between:1,2'],
+        'gap'=>['required','integer','between:0,40'], 'align'=>$align, 'variant'=>['required','in:card,plain'],
+        'show_rating'=>['required','integer','in:0,1'], 'show_avatar'=>['required','integer','in:0,1'],
+        'card_background'=>['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'], 'rating_color'=>['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'],
+    ]],
     'gallery'=>['label'=>'Image Gallery','category'=>'advanced','requires'=>[],'fields'=>$gallery],
     'carousel'=>['label'=>'Image Carousel','category'=>'advanced','requires'=>[],'fields'=>$gallery],
     'faq' => ['label'=>'FAQ', 'category'=>'advanced', 'requires'=>[], 'fields'=>$interactive],

@@ -7,6 +7,11 @@ const props=defineProps<{catalog:Record<string,Definition>;disabledReason:string
 const emit=defineEmits<{add:[type:string]}>();
 const groups=[{id:'basic',label:'Basic Content',icon:FileText},{id:'presentation',label:'Design & Presentation',icon:LayoutGrid},{id:'website',label:'Website Components',icon:Globe2},{id:'advanced',label:'Advanced & Interactive',icon:Boxes},{id:'dynamic',label:'Marketplace & Dynamic Content',icon:ShoppingCart}];
 const meta:Record<string,{group:string;description:string;icon:typeof FileText;keywords:string}>={
+ locations:{group:'presentation',description:'Location cards, external directions and privacy-conscious maps.',icon:Globe2,keywords:'map location address directions business facility'},
+ events:{group:'presentation',description:'Event cards with dates, locations, images and registration links.',icon:Clock3,keywords:'calendar event upcoming registration meeting workshop'},
+ countdown:{group:'presentation',description:'Live countdown to a fixed date and time with expiration actions.',icon:Clock3,keywords:'timer countdown deadline promotion launch event'},
+ pricing_table:{group:'presentation',description:'Pricing plans, included features and call-to-action links.',icon:BookOpen,keywords:'pricing price plans subscriptions packages comparison membership'},
+ testimonials:{group:'presentation',description:'Genuine customer quotations, optional ratings and portraits.',icon:BookOpen,keywords:'reviews customer feedback stars quotes'},
  gallery:{group:'advanced',description:'Responsive grid or masonry image gallery with lightbox.',icon:Images,keywords:'photos portfolio pictures'},
  carousel:{group:'advanced',description:'Browse images with arrows and thumbnails.',icon:Images,keywords:'slider slideshow photos'},
  faq:{group:'advanced',description:'Expandable questions and rich text answers.',icon:BookOpen,keywords:'questions answers help faq'},

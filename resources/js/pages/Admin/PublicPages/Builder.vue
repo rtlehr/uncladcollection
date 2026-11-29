@@ -18,6 +18,21 @@ import { cmsLayoutAlignment, cmsContentBox, cmsSectionOuter, cmsSectionInner, ef
 import { Button } from '@/components/ui/button';
 import CmsFormBlock from '@/components/Public/CmsFormBlock.vue';
 import CmsFormFields from '@/components/admin/cms/CmsFormFields.vue';
+import CmsLocationsBlock from '@/components/Public/CmsLocationsBlock.vue';
+import CmsLocationsFields from '@/components/admin/cms/CmsLocationsFields.vue';
+import {locationDefaults} from '@/lib/cmsLocations';
+import CmsEventsBlock from '@/components/Public/CmsEventsBlock.vue';
+import CmsEventsFields from '@/components/admin/cms/CmsEventsFields.vue';
+import {eventDefaults} from '@/lib/cmsEvents';
+import CmsCountdownBlock from '@/components/Public/CmsCountdownBlock.vue';
+import CmsCountdownFields from '@/components/admin/cms/CmsCountdownFields.vue';
+import {countdownDefaults} from '@/lib/cmsCountdown';
+import CmsPricingBlock from '@/components/Public/CmsPricingBlock.vue';
+import CmsPricingFields from '@/components/admin/cms/CmsPricingFields.vue';
+import {pricingDefaults} from '@/lib/cmsPricing';
+import CmsTestimonialsBlock from '@/components/Public/CmsTestimonialsBlock.vue';
+import CmsTestimonialsFields from '@/components/admin/cms/CmsTestimonialsFields.vue';
+import {testimonialDefaults} from '@/lib/cmsTestimonials';
 import CmsGalleryBlock from '@/components/Public/CmsGalleryBlock.vue';
 import {galleryType,galleryDefaults} from '@/lib/cmsGallery';
 import CmsGalleryFields from '@/components/admin/cms/CmsGalleryFields.vue';
@@ -160,6 +175,11 @@ function addBlock(type: string) {
     const defaults: Record<string, Block['settings']> = { heading: {text:'New heading',level:2,align:'left'}, text:{text:'Enter your text here.',align:'left'}, spacer:{height:32}, divider:[], rich_text:{html:'<p>Enter your text here.</p>'}, image:{src:'',alt:'',caption:'',width:100,align:'center'}, button:{label:'Learn more',url:'/',variant:'primary',align:'center'}, video:{src:'',caption:''}, hero:{title:'Welcome',description:'',src:'',height:320,align:'center'}, card:{title:'New card',description:'',src:'',align:'left'}, call_to_action:{title:'Learn more',description:'',label:'Get started',url:'/',align:'center'}, featured_products:{limit:6}, featured_collections:{limit:6}, latest_articles:{limit:3}, marketplace_search:{placeholder:'Search the marketplace…'}, statistics:[], advertisement:{placement:'homepage-below-hero'} };
     if (websiteBlockType(type)) defaults[type]=websiteBlocks[type].defaults;
     if(type==='form') defaults[type]={form_id:null};
+    if (type==='locations') defaults[type]=locationDefaults();
+    if (type==='events') defaults[type]=eventDefaults();
+    if (type==='countdown') defaults[type]=countdownDefaults();
+    if (type==='pricing_table') defaults[type]=pricingDefaults();
+    if (type==='testimonials') defaults[type]=testimonialDefaults();
     if (galleryType(type)) defaults[type]=galleryDefaults();
     if (interactiveType(type)) defaults[type]=interactiveDefaults(type);
     if (!(type in defaults)) return;
@@ -331,6 +351,11 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                                     <hr v-else-if="b.type==='divider'" />
                                     <CmsHomepageBlock v-else-if="['marketplace_search','statistics','advertisement'].includes(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" :statistics="Array.isArray(statistics)?{}:statistics" />
                                     <CmsFormBlock v-else-if="b.type==='form'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
+                                    <CmsCountdownBlock v-else-if="b.type==='countdown'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
+                                    <CmsPricingBlock v-else-if="b.type==='pricing_table'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
+                                    <CmsLocationsBlock v-else-if="b.type==='locations'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
+                                    <CmsEventsBlock v-else-if="b.type==='events'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
+                                    <CmsTestimonialsBlock v-else-if="b.type==='testimonials'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
                                     <CmsGalleryBlock v-else-if="galleryType(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" :device="device" />
                                     <CmsInteractiveBlock v-else-if="interactiveType(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" :block-id="b.id" />
                                     <CmsWebsiteBlock v-else-if="websiteBlockType(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" />
@@ -356,6 +381,11 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                 <details v-if="block && designScope==='Block'" :key="`content-${block.id}`" class="rounded-lg border p-3" open><summary class="cursor-pointer font-semibold">{{ contentTitle }}</summary><div class="mt-3 space-y-3">
                 <template v-if="block">
                     <CmsFormFields v-if="block.type==='form'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
+                    <CmsCountdownFields v-if="block.type==='countdown'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
+                    <CmsPricingFields v-if="block.type==='pricing_table'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
+                    <CmsLocationsFields v-if="block.type==='locations'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
+                    <CmsEventsFields v-if="block.type==='events'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" :can-use-asset-library="canUseAssetLibrary" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
+                    <CmsTestimonialsFields v-if="block.type==='testimonials'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" :can-use-asset-library="canUseAssetLibrary" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <CmsGalleryFields v-if="galleryType(block.type)" :key="block.id" :type="block.type" :settings="block.settings as Record<string,string|number|null>" :can-use-asset-library="canUseAssetLibrary" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <CmsInteractiveFields :can-use-asset-library="canUseAssetLibrary" v-if="interactiveType(block.type)" :key="block.id" :type="block.type" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <CmsWebsiteFields v-if="websiteBlockType(block.type)" :key="block.id" :type="block.type" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>

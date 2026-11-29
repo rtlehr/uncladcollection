@@ -19,10 +19,12 @@ class CmsPublicFormController extends Controller
         abort_if($form->archived_at || !$form->published_revision,404);
         return $form->versions()->where('revision',$form->published_revision)->firstOrFail();
     }
-    public function show(string $id) {
+    public function show(Request $request,string $id) {
         $this->enabled();
-        $v=$this->version(CmsForm::where('public_id',$id)->firstOrFail());
-        return response()->json(['revision'=>$v->revision,'definition'=>\Illuminate\Support\Arr::except($v->definition,['notifications'])])->header('Cache-Control','no-store');
+        $form=CmsForm::where('public_id',$id)->firstOrFail();
+        $v=$this->version($form);
+        $availability=app(\App\Services\Cms\FormAvailability::class);
+        return response()->json(['revision'=>$v->revision,'definition'=>\Illuminate\Support\Arr::except($v->definition,['notifications','availability']),'unavailable_reason'=>$availability->reason($form,$v,$request),'completion_token'=>$availability->token($form,$v,$request)])->header('Cache-Control','no-store');
     }
     public function store(Request $request,string $id) {
         $this->enabled();
@@ -30,13 +32,16 @@ class CmsPublicFormController extends Controller
             $raw=$request->input('answers');
             $request->merge(['answers'=>is_string($raw)?json_decode($raw,true):$raw]);
         }
-        $data=$request->validate(['revision'=>'required|integer','answers'=>'present|array|max:50','website'=>'nullable|string|max:200','attachments'=>'sometimes|array|max:50']);
+        $data=$request->validate(['revision'=>'required|integer','answers'=>'present|array|max:50','website'=>'nullable|string|max:200','attachments'=>'sometimes|array|max:50','completion_token'=>'nullable|string|max:2048']);
         if (!empty($data['website'])) throw ValidationException::withMessages(['website'=>'Submission could not be accepted.']);
         $stored=[];
         try { return DB::transaction(function() use ($request,$id,$data,&$stored) {
             $form=CmsForm::where('public_id',$id)->lockForUpdate()->firstOrFail();
             $v=$this->version($form);
             abort_unless($v->revision===(int)$data['revision'],409,'Form changed. Reload and try again.');
+            $availability=app(\App\Services\Cms\FormAvailability::class);
+            if ($reason=$availability->reason($form,$v,$request)) abort(423,$reason);
+            $availability->checkToken($form,$v,$request,$data['completion_token']??null);
             $rules=[];
             $visible=[];
             $known=[];
@@ -95,7 +100,10 @@ class CmsPublicFormController extends Controller
                 \Illuminate\Support\Facades\Storage::disk('cms-form-attachments')->putFileAs((string)$submissionId,$file,basename($path));
                 DB::table('cms_form_attachments')->insert(['cms_form_submission_id'=>$submissionId,'field_id'=>$key,'name'=>$answers[$key][$index],'path'=>$path,'size'=>$file->getSize(),'mime'=>$file->getMimeType(),'created_at'=>now(),'updated_at'=>now()]);
             }
-            DB::afterCommit(function()use($submissionId){
+            $form->increment('accepted_submissions');
+            if (config('cms-forms.background_delivery')) {
+                app(\App\Services\Cms\FormDeliveryService::class)->enqueue(\App\Models\CmsFormSubmission::findOrFail($submissionId), (string)$request->ip());
+            } else DB::afterCommit(function()use($submissionId){
                 try {app(\App\Services\Cms\FormDeliveryService::class)->deliver(\App\Models\CmsFormSubmission::findOrFail($submissionId));}
                 catch (\Throwable $e) {\Illuminate\Support\Facades\Log::warning('CMS form delivery failed',['submission_id'=>$submissionId]);}
             });

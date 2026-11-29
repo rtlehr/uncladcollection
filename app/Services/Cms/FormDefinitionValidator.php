@@ -9,12 +9,26 @@ class FormDefinitionValidator
     public function validate(array $definition): array
     {
         $data = Validator::make(['definition'=>$definition], [
-            'definition'=>'required|array:title,instructions,success,submit_label,fields,notifications',
+            'definition'=>'required|array:title,instructions,success,submit_label,fields,notifications,availability',
+            'definition.availability'=>'sometimes|array:opens_on,closes_on,max_submissions,verified_only,min_seconds,retention_days',
+            'definition.availability.opens_on'=>'nullable|date_format:Y-m-d',
+            'definition.availability.closes_on'=>'nullable|date_format:Y-m-d',
+            'definition.availability.max_submissions'=>'nullable|integer|between:1,1000000',
+            'definition.availability.verified_only'=>'sometimes|boolean',
+            'definition.availability.min_seconds'=>'nullable|integer|between:0,30',
+            'definition.availability.retention_days'=>'nullable|integer|between:30,3650',
             'definition.title'=>'required|string|max:150',
             'definition.instructions'=>'nullable|string|max:20000',
             'definition.success'=>'nullable|string|max:20000',
             'definition.submit_label'=>'required|string|max:80',
-            'definition.notifications'=>'sometimes|array:staff,subject,body,respondent_field,respondent_subject,respondent_body,auto_ticket',
+            'definition.notifications'=>'sometimes|array:staff,subject,body,respondent_field,respondent_subject,respondent_body,auto_ticket,html_email,routes,guest_confirmation',
+            'definition.notifications.guest_confirmation'=>'sometimes|boolean',
+            'definition.notifications.html_email'=>'sometimes|boolean',
+            'definition.notifications.routes'=>'nullable|array|max:10',
+            'definition.notifications.routes.*'=>'required|array:field,value,email',
+            'definition.notifications.routes.*.field'=>'required|uuid',
+            'definition.notifications.routes.*.value'=>'required|string|max:150',
+            'definition.notifications.routes.*.email'=>'required|email:rfc|max:254',
             'definition.notifications.staff'=>'nullable|array|max:10',
             'definition.notifications.staff.*'=>'required|email:rfc|max:254|distinct',
             'definition.notifications.subject'=>'nullable|string|max:150',
@@ -49,6 +63,15 @@ class FormDefinitionValidator
             'definition.fields.*.file_max_count'=>'nullable|integer|min:1|max:3',
             'definition.fields.*.html'=>'nullable|string|max:20000',
         ])->validate()['definition'];
+        if (isset($data['availability'])) {
+            $a = &$data['availability'];
+            if (!empty($a['opens_on']) && !empty($a['closes_on']) && $a['opens_on'] > $a['closes_on']) {
+                throw ValidationException::withMessages(['definition.availability.closes_on'=>'Closing date must not precede opening date.']);
+            }
+            foreach (['max_submissions','min_seconds','retention_days'] as $key) if (isset($a[$key])) $a[$key]=(int)$a[$key];
+            if (isset($a['verified_only'])) $a['verified_only']=(bool)$a['verified_only'];
+            unset($a);
+        }
         $config = \HTMLPurifier_Config::createDefault();
         $config->set('Cache.DefinitionImpl', null);
         $config->set('HTML.Allowed','p,br,strong,b,em,i,u,s,blockquote,ul,ol,li,h1,h2,h3,h4,code,pre,a[href|title],img[src|alt|title]');
@@ -96,6 +119,12 @@ class FormDefinitionValidator
         unset($field);
         if (isset($data['notifications'])) {
             $n=&$data['notifications'];
+            foreach ($n['routes']??[] as $i=>$route) {
+                $source=$earlier[$route['field']]??null;
+                if (!$source || !in_array($source['type'],['select','radio'],true) || !in_array($route['value'],$source['options'],true)) throw ValidationException::withMessages(["definition.notifications.routes.$i.value"=>'Choose a valid dropdown or radio option.']);
+            }
+            if (!empty($n['guest_confirmation']) && (empty($n['respondent_field']) || (int)($data['availability']['min_seconds']??0)<5)) throw ValidationException::withMessages(['definition.notifications.guest_confirmation'=>'Choose an email field and require at least five seconds of completion time.']);
+            if (isset($n['html_email'])) $n['html_email']=(bool)$n['html_email'];
             foreach (['body','respondent_body'] as $key) $n[$key]=$purifier->purify($n[$key]??'');
             foreach (['subject','respondent_subject'] as $key) $n[$key]=trim(preg_replace('/[\r\n]+/',' ',$n[$key]??''));
             if (!empty($n['respondent_field']) && !collect($data['fields'])->contains(fn($f)=>$f['id']===$n['respondent_field'] && $f['type']==='email')) throw ValidationException::withMessages(['definition.notifications.respondent_field'=>'Choose an email field.']);

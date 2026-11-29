@@ -2,6 +2,11 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import CmsRichText from '@/components/admin/cms/CmsRichText.vue';
 import CmsFormBlock from '@/components/Public/CmsFormBlock.vue';
+import CmsLocationsBlock from '@/components/Public/CmsLocationsBlock.vue';
+import CmsEventsBlock from '@/components/Public/CmsEventsBlock.vue';
+import CmsCountdownBlock from '@/components/Public/CmsCountdownBlock.vue';
+import CmsPricingBlock from '@/components/Public/CmsPricingBlock.vue';
+import CmsTestimonialsBlock from '@/components/Public/CmsTestimonialsBlock.vue';
 import CmsGalleryBlock from '@/components/Public/CmsGalleryBlock.vue';
 import {galleryType} from '@/lib/cmsGallery';
 import CmsInteractiveBlock from '@/components/Public/CmsInteractiveBlock.vue';
@@ -54,6 +59,11 @@ const catalogCategory=(b:Block)=>props.catalog[b.type]?.category;
                         </div>
                         <CmsHomepageBlock v-else-if="homepageBlocks.includes(b.type)" :type="b.type" :settings="b.settings" :statistics="Array.isArray(statistics)?{}:statistics" interactive />
                         <CmsFormBlock v-else-if="b.type==='form'" :settings="b.settings" :device="device" :preview="preview"/>
+                        <CmsLocationsBlock v-else-if="b.type==='locations'" :settings="b.settings" :device="device" :preview="preview" />
+                        <CmsEventsBlock v-else-if="b.type==='events'" :settings="b.settings" :device="device" :preview="preview" />
+                        <CmsCountdownBlock v-else-if="b.type==='countdown'" :settings="b.settings" :device="device" :preview="preview" />
+                        <CmsPricingBlock v-else-if="b.type==='pricing_table'" :settings="b.settings" :device="device" :preview="preview" />
+                        <CmsTestimonialsBlock v-else-if="b.type==='testimonials'" :settings="b.settings" :device="device" :preview="preview" />
                         <CmsGalleryBlock v-else-if="galleryType(b.type)" :type="b.type" :settings="b.settings" :device="device" interactive />
                         <CmsInteractiveBlock v-else-if="interactiveType(b.type)" :type="b.type" :settings="b.settings" :block-id="b.id" />
                         <CmsWebsiteBlock v-else-if="websiteBlockType(b.type)" :type="b.type" :settings="b.settings" interactive />

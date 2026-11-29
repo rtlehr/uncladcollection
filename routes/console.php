@@ -362,3 +362,23 @@ Artisan::command('design-studio:cleanup {--dry-run}', function (): int {
 })->purpose('Prune expired design exports and mark stale design renders as failed');
 
 Schedule::command('design-studio:cleanup')->dailyAt('03:10')->withoutOverlapping();
+
+
+Artisan::command('cms:prune-form-submissions {--apply : Permanently delete eligible archived submissions}', function (): int {
+    $result=app(\App\Services\Cms\FormRetention::class)->run((bool)$this->option('apply'));
+    $this->info(($this->option('apply')?'Applied':'Dry run').': '.$result['eligible'].' eligible, '.$result['deleted'].' deleted, '.$result['failed'].' failed.');
+    return $result['failed'] ? 1 : 0;
+})->purpose('Review or apply opt-in archived CMS form submission retention');
+
+if (config('cms-forms.schedule_retention',false)) {
+    Schedule::command('cms:prune-form-submissions --apply')->dailyAt('03:40')->withoutOverlapping();
+}
+
+Artisan::command('cms:deliver-form-notifications {--limit=20}', function (): int {
+    $count=app(\App\Services\Cms\FormDeliveryService::class)->processPending(max(1,min(100,(int)$this->option('limit'))));
+    $this->info("Processed {$count} form delivery attempts.");
+    return 0;
+})->purpose('Process durable CMS form notification outbox');
+if (config('cms-forms.background_delivery')) {
+    Schedule::command('cms:deliver-form-notifications')->everyMinute()->withoutOverlapping();
+}
