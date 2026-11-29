@@ -501,6 +501,26 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             ->middleware('permission:manage_downloads')
             ->name('downloads.show');
 
+        Route::prefix('cms-forms/submissions')->name('cms-form-submissions.')->middleware(['permission:view_cms_form_submissions','block.impersonation'])->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'index'])->name('index');
+            Route::get('/export', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'export'])->middleware('permission:export_cms_form_submissions')->name('export');
+            Route::get('/excel', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'excel'])->middleware('permission:export_cms_form_submissions')->name('excel');
+            Route::post('/{submission}/ticket', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'ticket'])->whereNumber('submission')->middleware('permission:manage_cms_form_submissions')->name('ticket');
+            Route::get('/{submission}/attachments/{attachment}', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'attachment'])->whereNumber(['submission','attachment'])->name('attachment');
+            Route::get('/{submission}', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'show'])->whereNumber('submission')->name('show');
+            Route::patch('/{submission}', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'update'])->whereNumber('submission')->middleware('permission:manage_cms_form_submissions')->name('update');
+            Route::post('/{submission}/notes', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'note'])->whereNumber('submission')->middleware('permission:manage_cms_form_submissions')->name('note');
+        });
+
+        Route::prefix('cms-forms')->name('cms-forms.')->middleware(['permission:manage_cms_forms','block.impersonation'])->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\CmsFormController::class,'index'])->name('index');
+            Route::post('/', [\App\Http\Controllers\Admin\CmsFormController::class,'store'])->name('store');
+            Route::get('/{form}', [\App\Http\Controllers\Admin\CmsFormController::class,'edit'])->whereNumber('form')->name('edit');
+            Route::put('/{form}', [\App\Http\Controllers\Admin\CmsFormController::class,'update'])->whereNumber('form')->name('update');
+            Route::post('/{form}/publication', [\App\Http\Controllers\Admin\CmsFormController::class,'publication'])->whereNumber('form')->name('publication');
+            Route::post('/{form}/duplicate', [\App\Http\Controllers\Admin\CmsFormController::class,'duplicate'])->whereNumber('form')->name('duplicate');
+        });
+
         Route::prefix('cms-style-presets')->name('cms-style-presets.')->middleware('permission:manage_public_pages')->group(function () {
             Route::get('/', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'index'])->name('index');
             Route::get('/{preset}/export', [\App\Http\Controllers\Admin\CmsStylePresetController::class, 'export'])->whereNumber('preset')->name('export');

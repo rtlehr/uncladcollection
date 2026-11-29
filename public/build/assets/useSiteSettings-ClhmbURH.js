@@ -1,1 +1,0 @@
-import{c as e}from"./dist-Gx26WBs2.js";function t(){let t=e();return{get siteName(){return t.props.site?.name||`Marketplace Platform`},get tagline(){return t.props.site?.tagline??``},get theme(){return t.props.site?.theme??`professional`},get contactEmail(){return t.props.site?.contact_email??``}}}export{t};

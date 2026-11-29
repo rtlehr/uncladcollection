@@ -10,6 +10,13 @@ class PermissionSeeder extends Seeder
     public function run(): void
     {
         $permissions = [
+            ['group_name' => 'Content', 'name' => 'manage_cms_forms', 'label' => 'Manage Forms', 'description' => 'Manage Forms.'],
+            ['group_name' => 'Content', 'name' => 'publish_cms_forms', 'label' => 'Publish Forms', 'description' => 'Publish Forms.'],
+            ['group_name' => 'Content', 'name' => 'view_cms_form_submissions', 'label' => 'View Form Submissions', 'description' => 'View Form Submissions.'],
+
+
+            ['group_name'=>'Content','name'=>'manage_cms_form_submissions','label'=>'Manage Form Submissions','description'=>'Change submission status and add internal notes.'],
+            ['group_name'=>'Content','name'=>'export_cms_form_submissions','label'=>'Export Form Submissions','description'=>'Download submitted information.'],
 
             // Administration
             [

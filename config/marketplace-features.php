@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'forms' => [
+        'label' => 'Forms / Form Builder',
+        'description' => 'Reusable website forms and submission management.',
+        'paths' => ['admin/cms-forms', 'admin/cms-forms/*', 'cms-forms', 'cms-forms/*', 'forms', 'forms/*'],
+        'exceptions' => [],
+    ],
     'store' => [
         'label' => 'Marketplace / Store',
         'description' => 'Public catalog, marketplace discovery, shopping cart and new purchases. Existing orders and downloads remain available.',

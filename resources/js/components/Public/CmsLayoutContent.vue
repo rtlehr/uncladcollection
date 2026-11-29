@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import CmsRichText from '@/components/admin/cms/CmsRichText.vue';
+import CmsFormBlock from '@/components/Public/CmsFormBlock.vue';
 import CmsGalleryBlock from '@/components/Public/CmsGalleryBlock.vue';
 import {galleryType} from '@/lib/cmsGallery';
 import CmsInteractiveBlock from '@/components/Public/CmsInteractiveBlock.vue';
@@ -52,6 +53,7 @@ const catalogCategory=(b:Block)=>props.catalog[b.type]?.category;
                             <a :href="safeUrl(value(b,'url'))" class="inline-block rounded px-4 py-2" :class="b.settings.variant==='outline'?'border':'bg-[var(--brand-primary)] text-white'">{{ value(b,'label') }}</a>
                         </div>
                         <CmsHomepageBlock v-else-if="homepageBlocks.includes(b.type)" :type="b.type" :settings="b.settings" :statistics="Array.isArray(statistics)?{}:statistics" interactive />
+                        <CmsFormBlock v-else-if="b.type==='form'" :settings="b.settings" :device="device" :preview="preview"/>
                         <CmsGalleryBlock v-else-if="galleryType(b.type)" :type="b.type" :settings="b.settings" :device="device" interactive />
                         <CmsInteractiveBlock v-else-if="interactiveType(b.type)" :type="b.type" :settings="b.settings" :block-id="b.id" />
                         <CmsWebsiteBlock v-else-if="websiteBlockType(b.type)" :type="b.type" :settings="b.settings" interactive />

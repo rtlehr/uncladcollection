@@ -4,7 +4,7 @@ return [
     'categories' => [
         'Marketplace & Commerce' => ['store', 'asset_licensing', 'wish_lists', 'collections'],
         'Creative Tools' => ['creative_studio'],
-        'Content & Publishing' => ['blog'],
+        'Content & Publishing' => ['blog', 'forms'],
         'Marketing & Advertising' => ['advertising', 'marketing', 'marketplace_intelligence'],
         'AI Features' => ['ai_integration', 'ai_image_analysis', 'ai_content_studio', 'ai_search_analysis'],
         'Customer Services & Accounts' => ['support_tickets', 'page_help', 'customer_registration', 'customer_notifications'],

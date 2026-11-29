@@ -16,6 +16,8 @@ import CmsStylePresets from '@/components/admin/cms/CmsStylePresets.vue';
 import CmsStylePanel from '@/components/admin/cms/CmsStylePanel.vue';
 import { cmsLayoutAlignment, cmsContentBox, cmsSectionOuter, cmsSectionInner, effectiveCmsStyle, cmsHidden, cmsColumns, type CmsStyle, type CmsDevice, type CmsDesignNode, type CmsDeviceOverride } from '@/lib/cmsStyle';
 import { Button } from '@/components/ui/button';
+import CmsFormBlock from '@/components/Public/CmsFormBlock.vue';
+import CmsFormFields from '@/components/admin/cms/CmsFormFields.vue';
 import CmsGalleryBlock from '@/components/Public/CmsGalleryBlock.vue';
 import {galleryType,galleryDefaults} from '@/lib/cmsGallery';
 import CmsGalleryFields from '@/components/admin/cms/CmsGalleryFields.vue';
@@ -157,6 +159,7 @@ function addBlock(type: string) {
     if (section.value?.shared_section_id || !column.value || !props.catalog[type]?.available || count.value >= 500 || column.value.blocks.length >= 50) return;
     const defaults: Record<string, Block['settings']> = { heading: {text:'New heading',level:2,align:'left'}, text:{text:'Enter your text here.',align:'left'}, spacer:{height:32}, divider:[], rich_text:{html:'<p>Enter your text here.</p>'}, image:{src:'',alt:'',caption:'',width:100,align:'center'}, button:{label:'Learn more',url:'/',variant:'primary',align:'center'}, video:{src:'',caption:''}, hero:{title:'Welcome',description:'',src:'',height:320,align:'center'}, card:{title:'New card',description:'',src:'',align:'left'}, call_to_action:{title:'Learn more',description:'',label:'Get started',url:'/',align:'center'}, featured_products:{limit:6}, featured_collections:{limit:6}, latest_articles:{limit:3}, marketplace_search:{placeholder:'Search the marketplace…'}, statistics:[], advertisement:{placement:'homepage-below-hero'} };
     if (websiteBlockType(type)) defaults[type]=websiteBlocks[type].defaults;
+    if(type==='form') defaults[type]={form_id:null};
     if (galleryType(type)) defaults[type]=galleryDefaults();
     if (interactiveType(type)) defaults[type]=interactiveDefaults(type);
     if (!(type in defaults)) return;
@@ -327,6 +330,7 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                                     <div v-else-if="b.type==='spacer'" class="bg-muted/30" :style="{height:`${setting(b,'height')}px`}" />
                                     <hr v-else-if="b.type==='divider'" />
                                     <CmsHomepageBlock v-else-if="['marketplace_search','statistics','advertisement'].includes(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" :statistics="Array.isArray(statistics)?{}:statistics" />
+                                    <CmsFormBlock v-else-if="b.type==='form'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
                                     <CmsGalleryBlock v-else-if="galleryType(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" :device="device" />
                                     <CmsInteractiveBlock v-else-if="interactiveType(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" :block-id="b.id" />
                                     <CmsWebsiteBlock v-else-if="websiteBlockType(b.type)" :type="b.type" :settings="b.settings as Record<string,string|number|null>" />
@@ -351,6 +355,7 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                 <p v-if="!designTarget" class="text-sm text-muted-foreground">Select a section, column or block to edit its content and design.</p>
                 <details v-if="block && designScope==='Block'" :key="`content-${block.id}`" class="rounded-lg border p-3" open><summary class="cursor-pointer font-semibold">{{ contentTitle }}</summary><div class="mt-3 space-y-3">
                 <template v-if="block">
+                    <CmsFormFields v-if="block.type==='form'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <CmsGalleryFields v-if="galleryType(block.type)" :key="block.id" :type="block.type" :settings="block.settings as Record<string,string|number|null>" :can-use-asset-library="canUseAssetLibrary" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <CmsInteractiveFields :can-use-asset-library="canUseAssetLibrary" v-if="interactiveType(block.type)" :key="block.id" :type="block.type" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <CmsWebsiteFields v-if="websiteBlockType(block.type)" :key="block.id" :type="block.type" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>

@@ -16,7 +16,7 @@ function marketplaceFeatureAdmin(): User
 }
 
 it('enables the initial modules by default', function (): void {
-    expect(app(MarketplaceFeatureService::class)->all())->toBe(['store' => true, 'wish_lists' => true, 'collections' => true, 'asset_licensing' => true, 'creative_studio' => true, 'blog' => true, 'advertising' => true, 'marketing' => true, 'marketplace_intelligence' => true, 'ai_integration' => true, 'ai_image_analysis' => true, 'ai_content_studio' => true, 'support_tickets' => true, 'page_help' => true, 'customer_registration' => true, 'customer_notifications' => true, 'ai_search_analysis' => true]);
+    expect(app(MarketplaceFeatureService::class)->all())->toBe(['forms' => true, 'store' => true, 'wish_lists' => true, 'collections' => true, 'asset_licensing' => true, 'creative_studio' => true, 'blog' => true, 'advertising' => true, 'marketing' => true, 'marketplace_intelligence' => true, 'ai_integration' => true, 'ai_image_analysis' => true, 'ai_content_studio' => true, 'support_tickets' => true, 'page_help' => true, 'customer_registration' => true, 'customer_notifications' => true, 'ai_search_analysis' => true]);
 });
 
 it('restricts feature management to authorized administrators', function (): void {
@@ -290,10 +290,10 @@ it('applies a preset and audits only changed preferences while allowing customiz
     $admin = marketplaceFeatureAdmin();
     $this->actingAs($admin)->post('/admin/feature-management/preset', ['preset' => 'basic'])->assertRedirect();
     expect(app(MarketplaceFeatureService::class)->configured())->toBe(array_fill_keys(array_keys(app(MarketplaceFeatureService::class)->definitions()), false));
-    $this->assertDatabaseCount('marketplace_feature_changes', 17);
+    $this->assertDatabaseCount('marketplace_feature_changes', count(app(MarketplaceFeatureService::class)->definitions()));
     $this->assertDatabaseHas('marketplace_feature_changes', ['feature' => 'store', 'previous_enabled' => true, 'enabled' => false, 'actor_id' => $admin->id]);
     $this->post('/admin/feature-management/preset', ['preset' => 'basic'])->assertRedirect();
-    $this->assertDatabaseCount('marketplace_feature_changes', 17);
+    $this->assertDatabaseCount('marketplace_feature_changes', count(app(MarketplaceFeatureService::class)->definitions()));
     $this->patch('/admin/feature-management/blog', ['enabled' => true])->assertRedirect();
     expect(app(MarketplaceFeatureService::class)->enabled('blog'))->toBeTrue();
     $this->post('/admin/feature-management/preset', ['preset' => 'full'])->assertRedirect();
@@ -320,7 +320,8 @@ it('saves edits and applies custom presets without changing active settings unti
     $this->put('/admin/feature-management/custom-presets/'.$id, $payload)->assertRedirect();
     $this->post('/admin/feature-management/preset', ['preset' => 'custom-'.$id])->assertRedirect();
     expect(app(MarketplaceFeatureService::class)->configured())->toBe($payload['enabled']);
-    $this->assertDatabaseCount('marketplace_feature_changes', 16);
+    $this->assertDatabaseCount('marketplace_feature_changes', count(array_filter($payload['enabled'], fn (bool $enabled): bool => ! $enabled)));
+    $this->assertDatabaseHas('marketplace_feature_changes', ['feature' => 'forms', 'previous_enabled' => true, 'enabled' => false, 'actor_id' => $admin->id]);
     $this->delete('/admin/feature-management/custom-presets/'.$id)->assertRedirect();
     $this->assertDatabaseCount('marketplace_custom_presets', 0);
     expect(app(MarketplaceFeatureService::class)->configured())->toBe($payload['enabled']);
