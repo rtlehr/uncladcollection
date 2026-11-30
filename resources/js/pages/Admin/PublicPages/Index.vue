@@ -119,6 +119,7 @@ function importSeed(event: Event): void {
             >
                 <template #actions>
                     <div class="flex flex-wrap gap-2">
+                        <Button variant="outline" as-child><Link href="/admin/cms-templates/manage">Template Library</Link></Button>
                         <Button variant="outline" :disabled="importingHomepage" @click="importHomepageOpen = true">Import Homepage Draft</Button>
                         <Button variant="outline" as-child>
                             <a href="/admin/public-pages/export">

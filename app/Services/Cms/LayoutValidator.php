@@ -73,6 +73,18 @@ class LayoutValidator
                         $rules["$bp.settings.$key"] = $rule;
                     }
                     Validator::make(['layout' => $layout], $rules)->validate();
+                    if ($block['type'] === 'external_embed') {
+                        $settings = $block['settings'];
+                        $provider = config('cms-embeds.'.$settings['provider']);
+                        if (filled($settings['url']) && (!$provider || !preg_match('~\A'.$provider['pattern'].'\z~D', $settings['url']))) {
+                            throw ValidationException::withMessages(["$bp.settings.url"=>'Enter a supported HTTPS URL for the selected provider.']);
+                        }
+                    }
+                    if ($block['type'] === 'resources') {
+                        Validator::make(['documents'=>json_decode($block['settings']['items'],true)], [
+                            'documents'=>['present','array','list','max:30'], 'documents.*'=>['required','uuid','distinct'],
+                        ])->validate();
+                    }
                     if ($block['type'] === 'locations') {
                         $locations=json_decode($block['settings']['items'],true);
                         Validator::make(['locations'=>$locations], [

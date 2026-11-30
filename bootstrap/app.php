@@ -40,7 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('cms-forms/*')
+            fn (Request $request) => $request->is('cms-forms/*', 'cms-documents/metadata', 'admin/cms-documents/catalog')
                 || $request->is('api/*')
                 || $request->is('admin/cms-media', 'admin/cms-media/*', 'admin/cms-style-presets', 'admin/cms-style-presets/*', 'admin/cms-templates', 'admin/cms-templates/*'),
         );

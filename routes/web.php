@@ -10,6 +10,9 @@ use App\Http\Controllers\Admin\UserImpersonationController;
 use App\Http\Controllers\PublicPageContactController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/cms-documents/metadata', [\App\Http\Controllers\CmsDocumentController::class,'metadata'])->middleware('throttle:120,1');
+Route::get('/cms-documents/{id}/download', [\App\Http\Controllers\CmsDocumentController::class,'download'])->whereUuid('id')->middleware('throttle:60,1');
+
 Route::get('/cms-forms/catalog', [\App\Http\Controllers\CmsPublicFormController::class,'catalog'])->middleware(['auth','verified','throttle:60,1']);
 Route::get('/cms-forms/{id}', [\App\Http\Controllers\CmsPublicFormController::class,'show'])->whereUuid('id')->middleware('throttle:60,1');
 Route::post('/cms-forms/{id}', [\App\Http\Controllers\CmsPublicFormController::class,'store'])->whereUuid('id')->middleware('throttle:6,1');

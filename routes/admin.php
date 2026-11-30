@@ -501,6 +501,13 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             ->middleware('permission:manage_downloads')
             ->name('downloads.show');
 
+        Route::prefix('cms-documents')->name('cms-documents.')->middleware(['permission:manage_public_pages','block.impersonation'])->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\CmsDocumentController::class,'index'])->name('index');
+            Route::get('/catalog', [\App\Http\Controllers\Admin\CmsDocumentController::class,'catalog'])->middleware('throttle:120,1')->name('catalog');
+            Route::post('/', [\App\Http\Controllers\Admin\CmsDocumentController::class,'store'])->name('store');
+            Route::post('/{document}', [\App\Http\Controllers\Admin\CmsDocumentController::class,'update'])->whereNumber('document')->name('update');
+        });
+
         Route::prefix('cms-forms/submissions')->name('cms-form-submissions.')->middleware(['permission:view_cms_form_submissions','block.impersonation'])->group(function () {
             Route::get('/', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'index'])->name('index');
             Route::get('/export', [\App\Http\Controllers\Admin\CmsFormSubmissionController::class,'export'])->middleware('permission:export_cms_form_submissions')->name('export');
@@ -534,6 +541,14 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
 
         Route::prefix('cms-templates')->name('cms-templates.')->middleware('permission:manage_public_pages')->group(function () {
             Route::get('/', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'index'])->name('index');
+            Route::get('/manage', fn (\Illuminate\Http\Request $request) => \Inertia\Inertia::render('Admin/PublicPages/TemplateLibrary',['canManageShared'=>$request->user()->hasPermission('publish_public_pages')]))->name('manage');
+            Route::post('/categories', [\App\Http\Controllers\Admin\CmsTemplateController::class,'category'])->name('categories.store');
+            Route::put('/categories/{category}', [\App\Http\Controllers\Admin\CmsTemplateController::class,'category'])->whereNumber('category')->name('categories.update');
+            Route::delete('/categories/{category}', [\App\Http\Controllers\Admin\CmsTemplateController::class,'deleteCategory'])->whereNumber('category')->name('categories.destroy');
+            Route::patch('/{template}/metadata', [\App\Http\Controllers\Admin\CmsTemplateController::class,'metadata'])->whereNumber('template')->name('metadata');
+            Route::post('/favorite', [\App\Http\Controllers\Admin\CmsTemplateController::class,'favorite'])->name('favorite');
+            Route::post('/application', [\App\Http\Controllers\Admin\CmsTemplateController::class,'recordApplication'])->middleware('throttle:120,1')->name('application');
+
             Route::get('/{template}/export', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'export'])->whereNumber('template')->name('export');
             Route::post('/import', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'import'])->name('import');
             Route::post('/', [\App\Http\Controllers\Admin\CmsTemplateController::class, 'store'])->name('store');

@@ -47,6 +47,12 @@ return [
             'report' => false,
         ],
 
+        'cms-documents' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/cms-documents'),
+            'visibility' => 'private', 'throw' => true, 'serve' => false,
+        ],
+
         'cms-form-attachments' => [
             'driver' => 'local',
             'root' => storage_path('app/private/cms-form-attachments'),

@@ -28,6 +28,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
 
             'name' => config('app.name'),
+            'cms_embed_providers' => fn () => config('cms-embeds', []),
 
             'auth' => fn () => [
                 'user' => $user

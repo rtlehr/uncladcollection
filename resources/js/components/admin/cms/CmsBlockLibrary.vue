@@ -7,6 +7,8 @@ const props=defineProps<{catalog:Record<string,Definition>;disabledReason:string
 const emit=defineEmits<{add:[type:string]}>();
 const groups=[{id:'basic',label:'Basic Content',icon:FileText},{id:'presentation',label:'Design & Presentation',icon:LayoutGrid},{id:'website',label:'Website Components',icon:Globe2},{id:'advanced',label:'Advanced & Interactive',icon:Boxes},{id:'dynamic',label:'Marketplace & Dynamic Content',icon:ShoppingCart}];
 const meta:Record<string,{group:string;description:string;icon:typeof FileText;keywords:string}>={
+ external_embed:{group:'presentation',description:'Privacy-conscious embeds from approved external providers.',icon:Video,keywords:'embed youtube vimeo spotify soundcloud calendar audio video iframe'},
+ resources:{group:'presentation',description:'Reusable downloadable documents, file information and controlled links.',icon:FileText,keywords:'downloads resources documents brochures pdf word excel'},
  locations:{group:'presentation',description:'Location cards, external directions and privacy-conscious maps.',icon:Globe2,keywords:'map location address directions business facility'},
  events:{group:'presentation',description:'Event cards with dates, locations, images and registration links.',icon:Clock3,keywords:'calendar event upcoming registration meeting workshop'},
  countdown:{group:'presentation',description:'Live countdown to a fixed date and time with expiration actions.',icon:Clock3,keywords:'timer countdown deadline promotion launch event'},

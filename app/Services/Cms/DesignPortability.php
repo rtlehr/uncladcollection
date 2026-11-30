@@ -31,6 +31,6 @@ class DesignPortability
         if ($this->detach($item) !== $item) {
             throw ValidationException::withMessages(['package'=>'Portable designs cannot contain installation-specific shared references. Export a new independent copy.']);
         }
-        return array_intersect_key($item, array_flip($kind === 'template' ? ['name','scope','description','layout'] : ['name','scope','design']));
+        return array_intersect_key($item, array_flip($kind === 'template' ? ['name','scope','description','layout','category','tags'] : ['name','scope','design']));
     }
 }

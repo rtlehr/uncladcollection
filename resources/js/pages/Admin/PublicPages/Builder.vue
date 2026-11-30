@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { computed, nextTick, ref } from 'vue';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import ConfirmActionDialog from '@/components/Shared/ConfirmActionDialog.vue';
 import CmsDynamicBlock, { type DynamicItem } from '@/components/admin/cms/CmsDynamicBlock.vue';
 import CmsHomepageBlock from '@/components/admin/cms/CmsHomepageBlock.vue';
@@ -11,6 +11,7 @@ import CmsStandardBlock from '@/components/admin/cms/CmsStandardBlock.vue';
 import CmsImageField from '@/components/admin/cms/CmsImageField.vue';
 import CmsRichTextModal from '@/components/admin/cms/CmsRichTextModal.vue';
 import CmsElementToolbar from '@/components/admin/cms/CmsElementToolbar.vue';
+import { templateRequest } from '@/lib/cmsTemplateLibrary';
 import CmsTemplates from '@/components/admin/cms/CmsTemplates.vue';
 import CmsStylePresets from '@/components/admin/cms/CmsStylePresets.vue';
 import CmsStylePanel from '@/components/admin/cms/CmsStylePanel.vue';
@@ -18,6 +19,12 @@ import { cmsLayoutAlignment, cmsContentBox, cmsSectionOuter, cmsSectionInner, ef
 import { Button } from '@/components/ui/button';
 import CmsFormBlock from '@/components/Public/CmsFormBlock.vue';
 import CmsFormFields from '@/components/admin/cms/CmsFormFields.vue';
+import CmsEmbedBlock from '@/components/Public/CmsEmbedBlock.vue';
+import CmsEmbedFields from '@/components/admin/cms/CmsEmbedFields.vue';
+import {embedDefaults} from '@/lib/cmsEmbeds';
+import CmsResourcesBlock from '@/components/Public/CmsResourcesBlock.vue';
+import CmsResourcesFields from '@/components/admin/cms/CmsResourcesFields.vue';
+import {resourceDefaults} from '@/lib/cmsResources';
 import CmsLocationsBlock from '@/components/Public/CmsLocationsBlock.vue';
 import CmsLocationsFields from '@/components/admin/cms/CmsLocationsFields.vue';
 import {locationDefaults} from '@/lib/cmsLocations';
@@ -133,7 +140,40 @@ const hidden = (node:CmsDesignNode) => cmsHidden(node,device.value);
 const visible = (node:CmsDesignNode) => showHidden.value || !hidden(node);
 function gridColumns(s:Section) { return cmsColumns(s,device.value,s.columns.map(visible)); }
 
-const validWidths = computed(() => form.layout.sections.every(s => s.columns.every(c => Number.isInteger(c.width) && c.width >= 1 && c.width <= 100) && s.columns.reduce((sum,c) => sum+c.width,0) === 100 && devices.every(d => { const w=s.responsive?.[d]?.widths; return !w || (w.length===s.columns.length && w.every(n=>Number.isInteger(n)&&n>=1&&n<=100) && w.reduce((a,b)=>a+b,0)===100); })));
+const widthIssues = computed(() => form.layout.sections.flatMap((s,index) => {
+    const issues: {section:Section; index:number; device:CmsDevice; total:number}[] = [];
+    const check = (widths:number[], d:CmsDevice) => {
+        const total=widths.reduce((sum,w)=>sum+w,0);
+        if(widths.length!==s.columns.length || widths.some(w=>!Number.isInteger(w)||w<1||w>100) || total!==100)
+            issues.push({section:s,index,device:d,total});
+    };
+    check(s.columns.map(c=>c.width),'desktop');
+    for(const d of devices){const widths=s.responsive?.[d]?.widths;if(widths)check(widths,d);}
+    return issues;
+}));
+const validWidths = computed(() => widthIssues.value.length===0);
+const outlineOpen=ref(false);
+async function navigateSection(s:Section,d?:CmsDevice){
+    if(d)device.value=d;
+    if(hidden(s)||s.columns.some(c=>hidden(c)))showHidden.value=true;
+    selectSection(s);
+    await nextTick();
+    document.getElementById('cms-section-'+s.id)?.scrollIntoView({block:'start',behavior:'auto'});
+}
+const leaveOpen=ref(false);
+function backToPages(event:MouseEvent){
+    if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    if(form.isDirty)leaveOpen.value=true;else router.visit('/admin/public-pages');
+}
+function leaveBuilder(){leaveOpen.value=false;router.visit('/admin/public-pages');}
+function beforeUnload(event:BeforeUnloadEvent){if(form.isDirty){event.preventDefault();event.returnValue='';}}
+let stopDirtyWatch:(()=>void)|undefined;
+onMounted(()=>{stopDirtyWatch=watch(()=>form.isDirty,dirty=>{
+    if(dirty)window.addEventListener('beforeunload',beforeUnload);else window.removeEventListener('beforeunload',beforeUnload);
+},{immediate:true});});
+onBeforeUnmount(()=>{stopDirtyWatch?.();window.removeEventListener('beforeunload',beforeUnload);});
+
 const destination = ref('');
 function moveToColumn() { const source=column.value; const b=block.value; const target=columns.value.find(c=>c.id===destination.value); if(section.value?.shared_section_id||form.layout.sections.some(s=>s.shared_section_id&&s.columns.some(c=>c.id===target?.id))||!source||!b||!target||source.id===target.id||target.blocks.length>=50)return; source.blocks=source.blocks.filter(x=>x.id!==b.id); target.blocks.push(b); select(target,b); destination.value=''; }
 const count = computed(() => columns.value.reduce((n, c) => n + c.blocks.length, 0));
@@ -143,7 +183,7 @@ const patterns = [[100], [50,50], [34,33,33], [25,25,25,25], [33,67], [67,33]];
 const pattern = ref(0);
 function id() { return crypto.randomUUID(); }
 function select(c: Column, b?: Block) { destination.value = ''; selectedColumn.value = c.id; selectedBlock.value = b?.id ?? null; designScope.value = b ? 'Block' : 'Column'; }
-function applyTemplate(value: Layout, scope: 'page'|'section', sharedId?:number, replaceId?:string) {
+function applyTemplate(value: Layout, scope: 'page'|'section', sharedId?:number, replaceId?:string, templateKey?:string) {
     const sections = clone(value.sections);
     if(scope==='section' && sections[0]) { if(sharedId!==undefined)sections[0].shared_section_id=sharedId;else delete sections[0].shared_section_id; }
     for (const s of sections) { s.id=id(); hydrateTemplateNode(s); for(const c of s.columns){c.id=id();hydrateTemplateNode(c);for(const b of c.blocks){b.id=id();hydrateTemplateNode(b);}} }
@@ -153,6 +193,7 @@ function applyTemplate(value: Layout, scope: 'page'|'section', sharedId?:number,
     form.layout.sections=next;
     selectedColumn.value=null; selectedBlock.value=null; designScope.value='Section';
     if(sections[0]?.columns[0])select(sections[0].columns[0]);
+    if(templateKey) void templateRequest('/application','POST',{key:templateKey}).catch(error=>console.warn('Template usage not recorded',error));
 }
 function refreshSharedSection(value: Layout, sharedId:number) {
     const source=value.sections[0];if(!source)return;
@@ -175,6 +216,8 @@ function addBlock(type: string) {
     const defaults: Record<string, Block['settings']> = { heading: {text:'New heading',level:2,align:'left'}, text:{text:'Enter your text here.',align:'left'}, spacer:{height:32}, divider:[], rich_text:{html:'<p>Enter your text here.</p>'}, image:{src:'',alt:'',caption:'',width:100,align:'center'}, button:{label:'Learn more',url:'/',variant:'primary',align:'center'}, video:{src:'',caption:''}, hero:{title:'Welcome',description:'',src:'',height:320,align:'center'}, card:{title:'New card',description:'',src:'',align:'left'}, call_to_action:{title:'Learn more',description:'',label:'Get started',url:'/',align:'center'}, featured_products:{limit:6}, featured_collections:{limit:6}, latest_articles:{limit:3}, marketplace_search:{placeholder:'Search the marketplace…'}, statistics:[], advertisement:{placement:'homepage-below-hero'} };
     if (websiteBlockType(type)) defaults[type]=websiteBlocks[type].defaults;
     if(type==='form') defaults[type]={form_id:null};
+    if (type==='external_embed') defaults[type]=embedDefaults();
+    if (type==='resources') defaults[type]=resourceDefaults();
     if (type==='locations') defaults[type]=locationDefaults();
     if (type==='events') defaults[type]=eventDefaults();
     if (type==='countdown') defaults[type]=countdownDefaults();
@@ -308,7 +351,7 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
     <Head :title="`Page Builder – ${publicPage.title}`" />
     <div class="space-y-4 p-4 lg:p-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <div><Link href="/admin/public-pages" class="text-sm underline">Back to Public Pages</Link><h1 class="text-2xl font-semibold">Page Builder: {{ publicPage.title }}</h1><p class="text-sm text-muted-foreground">{{ savedRevision ? `Draft revision ${savedRevision}` : 'New layout' }} · {{ form.isDirty ? 'Unsaved changes' : 'No unsaved changes' }}</p></div>
+            <div><a href="/admin/public-pages" class="text-sm underline" @click="backToPages">Back to Public Pages</a><h1 class="text-2xl font-semibold">Page Builder: {{ publicPage.title }}</h1><p class="text-sm text-muted-foreground">{{ savedRevision ? `Draft revision ${savedRevision}` : 'New layout' }} · {{ form.isDirty ? 'Unsaved changes' : 'No unsaved changes' }}</p></div>
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-sm text-muted-foreground">{{ publicationLabel }}</span>
                 <span v-if="publication.isFooter" class="text-sm font-medium">Active footer · change in Site Settings before unpublishing</span>
@@ -318,9 +361,13 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                 <Button v-if="publication.canPublish && publication.live && publication.published && !publication.isHomepage && !publication.isFooter" variant="outline" :disabled="publicationBusy || form.processing || form.isDirty" @click="askPublication('unpublish')">Unpublish</Button>
             </div>
             <a v-if="savedRevision" :href="`${path}/preview`" target="_blank" rel="noopener" class="rounded border px-3 py-2 text-sm">Preview saved draft ↗</a>
-            <Button :disabled="form.processing || !form.isDirty || !validWidths" @click="save">{{ form.processing ? 'Saving…' : 'Save draft' }}</Button>
+            <Button :disabled="form.processing || publicationBusy || !form.isDirty || !validWidths" @click="save">{{ form.processing ? 'Saving…' : 'Save draft' }}</Button>
         </div>
-        <p class="rounded-lg border bg-muted/30 p-3 text-sm">Saving changes only updates the working draft. Publishing a standard page makes its saved layout live at its own URL. The homepage is unchanged.</p>
+        <p class="rounded-lg border bg-muted/30 p-3 text-sm">Saving changes only updates the working draft. {{ publication.isHomepage ? 'Publishing updates the active homepage.' : publication.isFooter ? 'Publishing updates the active footer.' : 'Publishing makes the saved layout live at its own URL.' }} <span v-if="form.isDirty && savedRevision">Preview saved draft does not include your unsaved changes.</span></p>
+        <div v-if="widthIssues.length" role="alert" class="space-y-1 rounded-md border border-destructive p-3 text-sm text-destructive">
+            <p class="font-medium">Correct column widths before saving. Each layout must total 100%, with whole-number widths from 1 to 100.</p>
+            <button v-for="(issue,i) in widthIssues" :key="i" type="button" class="block text-left underline" @click="navigateSection(issue.section,issue.device)">Section {{ issue.index+1 }} · {{ issue.device }} · total {{ issue.total }}% — edit layout</button>
+        </div>
         <div v-if="Object.keys(form.errors).length" role="alert" class="rounded-md border border-destructive p-3 text-sm text-destructive"><p v-for="(error,key) in form.errors" :key="key">{{ key }}: {{ error }}</p></div>
         <div class="grid gap-4 xl:grid-cols-[210px_minmax(0,1fr)_260px]" :class="{'pointer-events-none opacity-70':form.processing || publicationBusy}">
             <aside class="space-y-4 rounded-lg border p-3">
@@ -329,7 +376,13 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                 <CmsTemplates ref="templateManager" :layout="form.layout" :section="section" :valid="validWidths" :can-manage-shared="canManageSharedStyles" @apply="applyTemplate" @changed="refreshSharedSection" @save-style="saveSectionStyle" />
                 <label class="block text-sm">Section layout<select v-model.number="pattern" class="mt-1 w-full rounded border bg-background p-2"><option v-for="(p,i) in patterns" :key="i" :value="i">{{ p.join(' / ') }}%</option></select></label>
                 <Button class="w-full" variant="outline" :disabled="form.layout.sections.length>=50" @click="addSection">Add section</Button>
-                <p class="text-xs text-muted-foreground">Select a column to add blocks. {{ count }}/500 blocks.</p>
+                <p class="text-xs text-muted-foreground">{{ form.layout.sections.length }}/50 sections · {{ count }}/500 blocks. <span v-if="column">{{ column.blocks.length }}/50 blocks in selected column.</span><span v-else> Select a column to add blocks.</span></p>
+                <div v-if="form.layout.sections.length" class="rounded-md border p-2">
+                    <button type="button" class="flex w-full items-center justify-between text-left text-sm font-medium" :aria-expanded="outlineOpen" @click="outlineOpen=!outlineOpen">Page outline <span aria-hidden="true">{{ outlineOpen?'−':'+' }}</span></button>
+                    <div v-if="outlineOpen" class="mt-2 max-h-64 space-y-1 overflow-y-auto">
+                        <button v-for="(s,i) in form.layout.sections" :key="s.id" type="button" class="w-full rounded px-2 py-1 text-left text-xs hover:bg-muted" :class="section?.id===s.id?'bg-muted font-semibold':''" :aria-current="section?.id===s.id?'true':undefined" @click="navigateSection(s)">Section {{ i+1 }} · {{ sectionBlockCount(s) }} blocks<span v-if="s.shared_section_id"> · Shared</span><span v-if="hidden(s)"> · Hidden</span><span v-if="s.columns.flatMap(c=>c.blocks).length" class="block truncate text-muted-foreground">{{ s.columns.flatMap(c=>c.blocks).slice(0,3).map(b=>catalog[b.type]?.label??b.type).join(' · ') }}</span></button>
+                    </div>
+                </div>
                 <CmsBlockLibrary :catalog="catalog" :disabled-reason="!column ? 'Select a column first.' : section?.shared_section_id ? 'Detach the shared section before adding blocks.' : count>=500 ? 'Page block limit reached.' : column.blocks.length>=50 ? 'Column block limit reached.' : ''" @add="addBlock" />
             </aside>
             <main class="min-w-0 space-y-3 rounded-lg border bg-muted/20 p-3">
@@ -337,7 +390,7 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                 <label class="flex items-center justify-center gap-2 text-xs"><input v-model="showHidden" type="checkbox" /> Show hidden elements for editing</label>
                 <div class="mx-auto space-y-3" :style="{maxWidth:device==='mobile'?'375px':device==='tablet'?'768px':'100%'}">
                     <p v-if="!form.layout.sections.length" class="rounded-lg border border-dashed p-8 text-center text-muted-foreground">Add your first section to start designing.</p>
-                    <section v-for="(s,si) in form.layout.sections" :key="s.id" v-show="visible(s)" class="space-y-2 rounded-lg border bg-background p-2" :class="hidden(s)?'border-dashed':''">
+                    <section v-for="(s,si) in form.layout.sections" :key="s.id" :id="'cms-section-'+s.id" v-show="visible(s)" class="scroll-mt-4 space-y-2 rounded-lg border bg-background p-2" :class="hidden(s)?'border-dashed':''">
                         <div class="flex flex-wrap items-center justify-between gap-1"><button type="button" class="text-xs font-medium" :class="section?.id===s.id && designScope==='Section'?'text-primary underline':''" @click="selectSection(s)">Section {{ si+1 }} · {{ s.shared_section_id ? "Shared section" : "Edit section" }} <span v-if="hidden(s)" class="text-muted-foreground">· Hidden on {{ device }}</span></button><CmsElementToolbar scope="Section" :expanded="expandedToolbar==='Section:'+s.id" @toggle="toggleToolbar('Section:'+s.id)" :styles="stylesFor('Section')" :can-paste="canPasteStyle('Section')" :can-manage-shared="canManageSharedStyles" :locked="!!s.shared_section_id" :designs="sectionDesigns" :linked="!!(s.shared_section_id||s.style_preset_id)" :can-duplicate="form.layout.sections.length<50 && count+sectionBlockCount(s)<=500" :can-previous="si>0" :can-next="si<form.layout.sections.length-1" :can-remove="true" @duplicate="duplicateSection(s)" @previous="move(form.layout.sections,si,-1)" @next="move(form.layout.sections,si,1)" @remove="removeSection(s)" @save-style="toolbarAction(s,undefined,undefined,'saveStyle')" @manage="toolbarAction(s,undefined,undefined,'manage')" @copy="toolbarAction(s,undefined,undefined,'copy')" @paste="toolbarAction(s,undefined,undefined,'paste')" @load-style="(id,linked)=>toolbarAction(s,undefined,undefined,'loadStyle',id,linked)" @load-design="(id,linked)=>toolbarAction(s,undefined,undefined,'loadDesign',id,linked)"/></div>
                         <div :style="cmsSectionOuter(resolvedStyle(s))"><div class="grid gap-2" :style="{...cmsSectionInner(resolvedStyle(s)),gap: resolvedStyle(s).gap === undefined ? undefined : `${resolvedStyle(s).gap}px`, gridTemplateColumns:gridColumns(s), minHeight: resolvedStyle(s).minHeight === undefined ? undefined : 'inherit', ...cmsLayoutAlignment(resolvedStyle(s),'section')}">
                             <div v-for="c in s.columns" :key="c.id" v-show="visible(c)" class="min-w-0 space-y-2 rounded border border-dashed p-2" :class="selectedColumn===c.id?'border-primary ring-1 ring-primary':''">
@@ -353,6 +406,8 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                                     <CmsFormBlock v-else-if="b.type==='form'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
                                     <CmsCountdownBlock v-else-if="b.type==='countdown'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
                                     <CmsPricingBlock v-else-if="b.type==='pricing_table'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
+                                    <CmsEmbedBlock v-else-if="b.type==='external_embed'" :settings="b.settings as Record<string,string|number|null>" preview />
+                                    <CmsResourcesBlock v-else-if="b.type==='resources'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
                                     <CmsLocationsBlock v-else-if="b.type==='locations'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
                                     <CmsEventsBlock v-else-if="b.type==='events'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
                                     <CmsTestimonialsBlock v-else-if="b.type==='testimonials'" :settings="b.settings as Record<string,string|number|null>" :device="device" preview />
@@ -371,6 +426,7 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
             </main>
             <aside class="space-y-3 rounded-lg border p-3">
                 <h2 class="font-semibold">Design settings</h2>
+                <p v-if="section" class="rounded-md bg-muted/40 p-2 text-xs" aria-live="polite">Section {{ form.layout.sections.indexOf(section)+1 }}<span v-if="column && designScope!=='Section'"> › Column {{ section.columns.indexOf(column)+1 }}</span><span v-if="block && designScope==='Block'"> › {{ catalog[block.type]?.label??block.type }}</span><span class="block capitalize text-muted-foreground">{{ device }} design</span></p>
                 <div v-if="section?.shared_section_id" class="space-y-2 rounded border p-3">
                     <h3 class="font-semibold">Linked shared section</h3><p class="text-xs text-muted-foreground">Content and design follow the shared template. Detach to edit this instance, or update the shared template from an independent section.</p>
                     <Button variant="outline" @click="detachSection">Detach and keep current content</Button>
@@ -383,6 +439,8 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                     <CmsFormFields v-if="block.type==='form'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <CmsCountdownFields v-if="block.type==='countdown'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <CmsPricingFields v-if="block.type==='pricing_table'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
+                    <CmsEmbedFields v-if="block.type==='external_embed'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
+                    <CmsResourcesFields v-if="block.type==='resources'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <CmsLocationsFields v-if="block.type==='locations'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <CmsEventsFields v-if="block.type==='events'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" :can-use-asset-library="canUseAssetLibrary" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
                     <CmsTestimonialsFields v-if="block.type==='testimonials'" :key="block.id" :settings="block.settings as Record<string,string|number|null>" :can-use-asset-library="canUseAssetLibrary" @change="(key,value)=>{if(block)(block.settings as Record<string,string|number|null>)[key]=value}"/>
@@ -461,7 +519,7 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
                 <CmsStylePanel v-if="designTarget && !designTarget.style_preset_id" :key="designTarget.id + designScope + device" :scope="designScope" :model-value="editingStyle" :inherited-style="device === 'desktop' ? undefined : designTarget.style" :can-use-asset-library="canUseAssetLibrary" @update:model-value="updateDesign" />
                 </div></details>
                 <details v-if="block && column && designScope==='Block'" :key="`actions-${block.id}`" class="rounded-lg border p-3"><summary class="cursor-pointer font-semibold">Block actions</summary><div class="mt-3 space-y-3">
-                    <label class="block text-sm">Move to another column<select v-model="destination" class="mt-1 w-full rounded border bg-background p-2"><option value="">Choose column</option><template v-for="(s,si) in form.layout.sections.filter(s=>!s.shared_section_id)" :key="s.id"><option v-for="c in s.columns.filter(c=>c.id!==selectedColumn)" :key="c.id" :value="c.id" :disabled="c.blocks.length>=50">Section {{ si+1 }} · Column {{ s.columns.indexOf(c)+1 }}</option></template></select></label>
+                    <label class="block text-sm">Move to another column<select v-model="destination" class="mt-1 w-full rounded border bg-background p-2"><option value="">Choose column</option><template v-for="s in form.layout.sections.filter(s=>!s.shared_section_id)" :key="s.id"><option v-for="c in s.columns.filter(c=>c.id!==selectedColumn)" :key="c.id" :value="c.id" :disabled="c.blocks.length>=50">Section {{ form.layout.sections.indexOf(s)+1 }} · Column {{ s.columns.indexOf(c)+1 }}</option></template></select></label>
                     <Button variant="outline" :disabled="!destination || destination===selectedColumn" @click="moveToColumn">Move block</Button>
                 </div></details>
                 <p v-if="!validWidths && designScope==='Block'" class="text-sm text-destructive">Correct base and device column widths in Section or Column layout before saving.</p>
@@ -480,6 +538,7 @@ function save(){form.put(path,{preserveScroll:true,onSuccess:(page)=>{const draf
             </div>
             <p v-if="!publication.history.length" class="text-sm text-muted-foreground">No saved revisions yet.</p>
         </details>
+        <ConfirmActionDialog v-model:open="leaveOpen" title="Leave Page Builder?" description="Unsaved layout changes will be lost. Your last saved draft and published page will remain unchanged." confirm-label="Discard changes and leave" destructive @confirm="leaveBuilder" />
         <ConfirmActionDialog v-model:open="publishOpen" :title="publishAction==='restore'?'Restore revision?':publishAction==='publish'?'Publish saved draft?':'Unpublish page?'" :description="publishAction==='restore'?'Creates a new working draft; the live page is unchanged.':publishAction==='publish'?'Makes the saved CMS layout publicly available. If this is the active homepage, the root URL will also update.':'Removes this page from public availability without deleting its revisions.'" :confirm-label="publishAction==='restore'?'Restore draft':publishAction==='publish'?'Publish':'Unpublish'" :destructive="publishAction==='unpublish'" :loading="publicationBusy" @confirm="executePublication" />
         <ConfirmActionDialog v-model:open="removeOpen" :title="removal?.title??'Remove?'" :description="removal?.description ?? (removal?.title==='Detach shared section?'?'This retains the current content and design but stops future shared updates after you save and publish.':'This removes the content from your working layout only. Save the draft to keep the change.')" :confirm-label="removal?.title==='Detach shared section?'?'Detach':'Remove'" :destructive="removal?.title!=='Detach shared section?'" @confirm="confirmRemove" />
     </div>

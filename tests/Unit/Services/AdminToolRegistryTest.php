@@ -5,16 +5,10 @@ namespace Tests\Unit\Services;
 use App\Models\User;
 use App\Services\AdminToolRegistry;
 use Mockery;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class AdminToolRegistryTest extends TestCase
 {
-    protected function tearDown(): void
-    {
-        Mockery::close();
-        parent::tearDown();
-    }
-
     public function test_it_returns_only_tools_the_user_can_access(): void
     {
         $allowed = ['view_admin', 'manage_collections', 'view_reports'];

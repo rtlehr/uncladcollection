@@ -2,6 +2,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import CmsRichText from '@/components/admin/cms/CmsRichText.vue';
 import CmsFormBlock from '@/components/Public/CmsFormBlock.vue';
+import CmsEmbedBlock from '@/components/Public/CmsEmbedBlock.vue';
+import CmsResourcesBlock from '@/components/Public/CmsResourcesBlock.vue';
 import CmsLocationsBlock from '@/components/Public/CmsLocationsBlock.vue';
 import CmsEventsBlock from '@/components/Public/CmsEventsBlock.vue';
 import CmsCountdownBlock from '@/components/Public/CmsCountdownBlock.vue';
@@ -59,6 +61,8 @@ const catalogCategory=(b:Block)=>props.catalog[b.type]?.category;
                         </div>
                         <CmsHomepageBlock v-else-if="homepageBlocks.includes(b.type)" :type="b.type" :settings="b.settings" :statistics="Array.isArray(statistics)?{}:statistics" interactive />
                         <CmsFormBlock v-else-if="b.type==='form'" :settings="b.settings" :device="device" :preview="preview"/>
+                        <CmsEmbedBlock v-else-if="b.type==='external_embed'" :settings="b.settings" :preview="preview" />
+                        <CmsResourcesBlock v-else-if="b.type==='resources'" :settings="b.settings" :device="device" :preview="preview" />
                         <CmsLocationsBlock v-else-if="b.type==='locations'" :settings="b.settings" :device="device" :preview="preview" />
                         <CmsEventsBlock v-else-if="b.type==='events'" :settings="b.settings" :device="device" :preview="preview" />
                         <CmsCountdownBlock v-else-if="b.type==='countdown'" :settings="b.settings" :device="device" :preview="preview" />

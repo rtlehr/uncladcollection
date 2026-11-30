@@ -6,6 +6,17 @@ $align = ['nullable', 'in:left,center,right'];
 $interactive = ['items' => ['required','string','max:120000'], 'initial' => ['required','in:first,none'], 'multiple' => ['required','integer','in:0,1'], 'icon' => ['required','in:chevron,plus'], 'label_color' => ['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'], 'body_color' => ['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'], 'label_background' => ['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'], 'body_background' => ['nullable','regex:/\A#[0-9a-fA-F]{6}\z/'], 'label_size' => ['required','integer','between:10,40'], 'body_size' => ['required','integer','between:10,40'], 'gap' => ['required','integer','between:0,40']];
 $gallery = ['items'=>['required','string','max:150000'], 'mode'=>['required','in:grid,masonry'], 'desktop_columns'=>['required','integer','between:1,6'], 'tablet_columns'=>['required','integer','between:1,4'], 'mobile_columns'=>['required','integer','between:1,2'], 'gap'=>['required','integer','between:0,40'], 'ratio'=>['required','in:square,landscape,portrait,natural'], 'lightbox'=>['required','integer','in:0,1'], 'captions'=>['required','integer','in:0,1'], 'thumbnails'=>['required','integer','in:0,1']];
 return [
+    'external_embed'=>['label'=>'External Content Embed','category'=>'presentation','requires'=>[],'fields'=>[
+        'provider'=>['required','in:youtube,vimeo,calendar,spotify,soundcloud'],
+        'url'=>['present','nullable','string','max:2048'], 'title'=>['nullable','string','max:200'],
+        'ratio'=>['required','in:16:9,4:3,1:1,9:16,custom'], 'height'=>['required','integer','between:150,1000'],
+        'click_to_load'=>['required','integer','in:0,1'], 'autoplay'=>['required','integer','in:0,1'],
+    ]],
+    'resources'=>['label'=>'Downloads & Resources','category'=>'presentation','requires'=>[],'fields'=>[
+        'items'=>['required','string','max:10000'], 'layout'=>['required','in:cards,list,compact'],
+        'button_label'=>['required','string','max:120'], 'desktop_columns'=>['required','integer','between:1,4'],
+        'tablet_columns'=>['required','integer','between:1,3'], 'mobile_columns'=>['required','integer','between:1,2'],
+    ]],
     'locations'=>['label'=>'Maps & Locations','category'=>'presentation','requires'=>[],'fields'=>[
         'items'=>['required','string','max:50000'], 'layout'=>['required','in:map,details,cards'],
         'provider'=>['required','in:osm,google'], 'height'=>['required','integer','between:200,700'], 'zoom'=>['required','integer','between:3,18'],

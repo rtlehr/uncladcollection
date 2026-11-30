@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Marketplace Platform'),
+    'name' => env('APP_NAME', 'The Mercantile'),
 
     /*
     |--------------------------------------------------------------------------

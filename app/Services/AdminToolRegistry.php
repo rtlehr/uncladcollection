@@ -60,6 +60,7 @@ class AdminToolRegistry
                     $this->tool('create-blog-post', 'Create Blog Post', 'Start a new story or article.', '/admin/blog-posts/create', 'FilePlus2', 'manage_blog_posts', ['new article','write story']),
                     $this->tool('cms-form-submissions', 'Form Submissions', 'Review submitted form responses.', '/admin/cms-forms/submissions', 'FileText', 'view_cms_form_submissions', ['form','submissions','inquiries']),
                     $this->tool('cms-forms', 'Form Manager', 'Create and publish reusable forms.', '/admin/cms-forms', 'FileText', 'manage_cms_forms', ['form','survey','contact']),
+                    $this->tool('cms-documents', 'Document Library', 'Manage reusable downloadable resources.', '/admin/cms-documents', 'FileText', 'manage_public_pages', ['document','download','resource','pdf']),
                     $this->tool('public-pages', 'Public Pages', 'Manage informational and legal pages.', '/admin/public-pages', 'PanelsTopLeft', 'manage_public_pages', ['page','legal','about']),
                     $this->tool('comments', 'Comments', 'Moderate reader discussions and reports.', '/admin/comments', 'MessageSquare', 'manage_comments', ['moderation','discussion']),
                     $this->tool('page-help', 'Page Help', 'Manage contextual instructions for application pages.', '/admin/page-help', 'CircleHelp', 'view_page_help_admin', ['documentation','instructions','help']),

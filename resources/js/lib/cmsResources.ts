@@ -1,0 +1,6 @@
+export type ResourceSettings=Record<string,string|number|null>;
+export type CmsResource={public_id:string;title:string;description:string|null;category:string|null;thumbnail_url:string|null;extension:string;size:number;access:'public'|'verified';enabled:boolean};
+export const resourceDefaults=():ResourceSettings=>({items:'[]',layout:'cards',button_label:'Download',desktop_columns:3,tablet_columns:2,mobile_columns:1});
+export function resourceIds(s:ResourceSettings):string[]{try{const a=JSON.parse(String(s.items??'[]'));return Array.isArray(a)?Array.from(new Set<string>(a.filter((x:unknown):x is string=>typeof x==='string'&&/^[0-9a-f-]{36}$/i.test(x)))).slice(0,30):[];}catch{return [];}}
+export function resourceSize(n:number):string{return n>=1048576?`${(n/1048576).toFixed(1)} MB`:n>=1024?`${Math.round(n/1024)} KB`:`${n} B`;}
+export async function resourceCatalog(ids:string[],admin=false,search=''):Promise<CmsResource[]>{const query=new URLSearchParams();ids.forEach(id=>query.append('ids[]',id));if(search)query.set('search',search);const r=await fetch(`${admin?'/admin/cms-documents/catalog':'/cms-documents/metadata'}?${query}`,{headers:{Accept:'application/json'},credentials:'same-origin',cache:'no-store'});if(!r.ok)throw new Error('Unable to load resources');return await r.json();}
