@@ -67,8 +67,12 @@ class AiProviderController extends Controller
 
     public function saveAssignments(Request $request): RedirectResponse
     {
-        $data = $request->validate(['assignments' => ['required','array'], 'assignments.*.feature' => ['required','in:'.implode(',', array_keys(AiFeatureCatalog::FEATURES))], 'assignments.*.primary_provider_id' => ['required','exists:ai_providers,id'], 'assignments.*.primary_model' => ['nullable','string','max:255'], 'assignments.*.fallback_provider_id' => ['nullable','different:assignments.*.primary_provider_id','exists:ai_providers,id'], 'assignments.*.fallback_model' => ['nullable','string','max:255'], 'assignments.*.fallback_enabled' => ['boolean']]);
+        $data = $request->validate(['assignments' => ['required','array'], 'assignments.*.feature' => ['required','in:'.implode(',', array_keys(AiFeatureCatalog::FEATURES))], 'assignments.*.primary_provider_id' => ['nullable','exists:ai_providers,id'], 'assignments.*.primary_model' => ['nullable','string','max:255'], 'assignments.*.fallback_provider_id' => ['nullable','different:assignments.*.primary_provider_id','exists:ai_providers,id'], 'assignments.*.fallback_model' => ['nullable','string','max:255'], 'assignments.*.fallback_enabled' => ['boolean']]);
         foreach ($data['assignments'] as $row) {
+            if (empty($row['primary_provider_id'])) {
+                AiFeatureAssignment::query()->where('feature', $row['feature'])->delete();
+                continue;
+            }
             AiFeatureAssignment::query()->updateOrCreate(['feature' => $row['feature']], [...$row, 'updated_by_user_id' => $request->user()?->id]);
         }
         return back()->with('success', 'AI feature assignments saved.');

@@ -21,7 +21,7 @@ function apply(){if(draft.value.length>props.maxLength)return;emit('update:model
    <DialogContent :show-close-button="false" :class="full?'h-[96dvh] w-[98vw] max-w-none sm:max-w-none':'max-h-[90dvh] w-[94vw] max-w-[94vw] sm:max-w-5xl'" class="flex flex-col overflow-hidden" @pointer-down-outside.prevent @escape-key-down.prevent>
     <div class="flex items-center justify-between gap-2"><DialogTitle>{{title}}</DialogTitle><Button type="button" variant="outline" size="sm" @click="full=!full">{{full?'Restore size':'Full screen'}}</Button></div>
     <DialogDescription>Edit formatted content, then apply it to your working draft.</DialogDescription>
-    <div class="min-h-0 flex-1 overflow-y-auto"><RichTextEditorV2 v-if="open" v-model="draft" cms :can-use-asset-library="canUseAssetLibrary" /></div>
+    <div class="min-h-0 flex-1 overflow-y-auto"><RichTextEditorV2 v-if="open" v-model="draft" cms ai-assist :ai-field="title" :ai-max-length="maxLength" :can-use-asset-library="canUseAssetLibrary" /></div>
     <div class="flex flex-wrap items-center justify-end gap-2"><p class="mr-auto text-xs" :class="draft.length>maxLength?'text-destructive':'text-muted-foreground'">{{draft.length}} / {{maxLength}} HTML characters</p><Button type="button" variant="outline" @click="close">Cancel</Button><Button type="button" :disabled="draft.length>maxLength" @click="apply">Apply Content</Button></div>
    </DialogContent>
   </Dialog>

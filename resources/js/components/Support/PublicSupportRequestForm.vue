@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AiAssistButton from '@/components/ai/AiAssistButton.vue';
 import { Link, useForm } from '@inertiajs/vue3';
 
 import InputError from '@/components/InputError.vue';
@@ -9,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 
 const props = defineProps<{
     mode: 'guest' | 'member';
+    aiAvailable?: boolean;
     categories: Array<{
         id: number;
         name: string;
@@ -138,6 +140,7 @@ defineExpose({
                 placeholder="Include what you were trying to do, what happened, and any error message you saw."
                 required
             />
+            <AiAssistButton v-if="aiAvailable" v-model="form.description" field="Support request description" :max-length="10000" :disabled="form.processing" :public-context="{url:'/support/ai-assistance',revision:0,field_id:'description',choices:{},actions:['rewrite','proofread','shorten'],available:true}" />
             <InputError :message="form.errors.description" />
         </div>
 

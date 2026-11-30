@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import AiAssistButton from '@/components/ai/AiAssistButton.vue';
+const assistanceSample = ref('');
 import PageHeader from '@/Components/Shared/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,7 +27,7 @@ const providerForms = props.providers.map((p) => useForm({
 }));
 const createForm = useForm({ name: '', slug: '', driver: 'venice', base_url: 'https://api.venice.ai/api/v1', api_key: '', default_model: '', connect_timeout_seconds: 20, timeout_seconds: 300, retry_times: 2, streaming_enabled: false, is_enabled: true });
 const assignmentForm = useForm({ assignments: props.features.map((f) => ({
-    feature: f.key, primary_provider_id: Number(f.assignment.primary_provider_id ?? props.providers[0]?.id ?? 0), primary_model: f.assignment.primary_model ?? '',
+    feature: f.key, primary_provider_id: f.assignment.primary_provider_id ? Number(f.assignment.primary_provider_id) : null, primary_model: f.assignment.primary_model ?? '',
     fallback_provider_id: f.assignment.fallback_provider_id ? Number(f.assignment.fallback_provider_id) : null,
     fallback_model: f.assignment.fallback_model ?? '', fallback_enabled: Boolean(f.assignment.fallback_enabled),
 }))});
@@ -83,7 +85,7 @@ function providerById(id: number|null) {
                 <div v-for="(feature, index) in props.features" :key="feature.key" class="rounded-lg border p-4">
                     <h3 class="font-semibold">{{ feature.label }}</h3>
                     <div class="mt-3 grid gap-4 lg:grid-cols-5">
-                        <label class="text-sm font-medium">Primary provider<select v-model.number="assignmentForm.assignments[index].primary_provider_id" class="mt-1 w-full rounded-md border bg-background p-2"><option v-for="p in providers.filter(x => x.is_enabled)" :key="p.id" :value="p.id">{{ p.name }}</option></select></label>
+                        <label class="text-sm font-medium">Primary provider<select v-model.number="assignmentForm.assignments[index].primary_provider_id" class="mt-1 w-full rounded-md border bg-background p-2"><option :value="null">Unconfigured — select a provider</option><option v-for="p in providers.filter(x => x.is_enabled)" :key="p.id" :value="p.id">{{ p.name }}</option></select></label>
                         <label class="text-sm font-medium">Primary model<Input v-model="assignmentForm.assignments[index].primary_model" class="mt-1" :placeholder="providerById(assignmentForm.assignments[index].primary_provider_id)?.default_model ?? 'Provider default'" /></label>
                         <label class="flex items-center gap-2 pt-7 text-sm font-medium"><input v-model="assignmentForm.assignments[index].fallback_enabled" type="checkbox" /> Enable fallback</label>
                         <label class="text-sm font-medium">Fallback provider<select v-model.number="assignmentForm.assignments[index].fallback_provider_id" :disabled="!assignmentForm.assignments[index].fallback_enabled" class="mt-1 w-full rounded-md border bg-background p-2"><option :value="null">None</option><option v-for="p in providers.filter(x => x.is_enabled && x.id !== assignmentForm.assignments[index].primary_provider_id)" :key="p.id" :value="p.id">{{ p.name }}</option></select></label>
@@ -92,6 +94,14 @@ function providerById(id: number|null) {
                 </div>
                 <Button type="submit" :disabled="assignmentForm.processing">Save feature assignments</Button>
             </form>
+        </CardContent>
+    </Card>
+
+    <Card>
+        <CardHeader><CardTitle>Field assistance test</CardTitle><CardDescription>Save the reusable field assistance provider assignment above, then test the writing assistant using non-sensitive sample text. This sample is not saved.</CardDescription></CardHeader>
+        <CardContent class="space-y-3">
+            <label class="grid gap-1 text-sm">Sample text<textarea v-model="assistanceSample" rows="4" class="rounded-md border bg-background p-2" /></label>
+            <AiAssistButton v-model="assistanceSample" field="Sample text" />
         </CardContent>
     </Card>
 

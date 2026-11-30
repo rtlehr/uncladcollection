@@ -15,6 +15,7 @@ Route::get('/cms-documents/{id}/download', [\App\Http\Controllers\CmsDocumentCon
 
 Route::get('/cms-forms/catalog', [\App\Http\Controllers\CmsPublicFormController::class,'catalog'])->middleware(['auth','verified','throttle:60,1']);
 Route::get('/cms-forms/{id}', [\App\Http\Controllers\CmsPublicFormController::class,'show'])->whereUuid('id')->middleware('throttle:60,1');
+Route::post('/cms-forms/{id}/ai-assistance', \App\Http\Controllers\CustomerFieldAssistanceController::class)->whereUuid('id')->middleware('throttle:6,1');
 Route::post('/cms-forms/{id}', [\App\Http\Controllers\CmsPublicFormController::class,'store'])->whereUuid('id')->middleware('throttle:6,1');
 
 Route::get('/', [HomeController::class, 'index'])->name('home');

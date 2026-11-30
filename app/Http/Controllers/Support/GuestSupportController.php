@@ -27,6 +27,7 @@ class GuestSupportController extends Controller
 
         return Inertia::render('Support/Landing', [
             'supportPage' => $content->resolve(),
+            'supportAiAvailable' => config('customer-ai.support') && app(\App\Services\Ai\CustomerAssistanceAccess::class)->available($request),
             'categories' => $categories,
             'isAuthenticated' => (bool) $request->user(),
             'mode' => $mode,

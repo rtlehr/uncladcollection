@@ -24,7 +24,7 @@ class CmsPublicFormController extends Controller
         $form=CmsForm::where('public_id',$id)->firstOrFail();
         $v=$this->version($form);
         $availability=app(\App\Services\Cms\FormAvailability::class);
-        return response()->json(['revision'=>$v->revision,'definition'=>\Illuminate\Support\Arr::except($v->definition,['notifications','availability']),'unavailable_reason'=>$availability->reason($form,$v,$request),'completion_token'=>$availability->token($form,$v,$request)])->header('Cache-Control','no-store');
+        return response()->json(['ai_available'=>app(\App\Services\Ai\CustomerAssistanceAccess::class)->available($request),'revision'=>$v->revision,'definition'=>\Illuminate\Support\Arr::except($v->definition,['notifications','availability']),'unavailable_reason'=>$availability->reason($form,$v,$request),'completion_token'=>$availability->token($form,$v,$request)])->header('Cache-Control','no-store');
     }
     public function store(Request $request,string $id) {
         $this->enabled();

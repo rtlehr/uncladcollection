@@ -24,6 +24,9 @@ class AiTextGateway
         $assignment = AiFeatureAssignment::query()->with(['primaryProvider', 'fallbackProvider'])->where('feature', $feature)->first();
 
         if (! $assignment || ! $assignment->primaryProvider) {
+            if (in_array($feature, [FieldAssistanceService::FEATURE, FieldAssistanceService::CUSTOMER_FEATURE, 'image_field_prompt', 'image_field_vision'], true)) {
+                throw new RuntimeException('Field assistance requires a provider assignment.');
+            }
             return $this->legacyOllama($prompt, $options);
         }
 
@@ -108,6 +111,7 @@ class AiTextGateway
                 'num_predict' => (int) ($options['max_tokens'] ?? 3000),
             ],
         ];
+        if (isset($options['image_base64'])) $payload['messages'][0]['images'] = [$options['image_base64']];
         if (($options['json'] ?? false) === true) $payload['format'] = 'json';
 
         $response = $this->request($provider, fn ($http) => $http->post(rtrim($provider->base_url, '/').'/api/chat', $payload));
@@ -127,6 +131,7 @@ class AiTextGateway
                 'role' => 'user',
                 'content' => "/no_think\n".$prompt,
             ]];
+            if (isset($options['image_base64'])) $retryPayload['messages'][0]['images'] = [$options['image_base64']];
             $retryPayload['options']['num_predict'] = max(512, (int) ($payload['options']['num_predict'] ?? 0));
 
             $response = $this->request(
@@ -213,6 +218,12 @@ class AiTextGateway
             'temperature' => (float) ($options['temperature'] ?? 0.2),
             'max_tokens' => (int) ($options['max_tokens'] ?? 3000),
         ];
+        if (isset($options['image_base64'])) {
+            $payload['messages'][0]['content'] = [
+                ['type' => 'text', 'text' => $prompt],
+                ['type' => 'image_url', 'image_url' => ['url' => 'data:'.$options['image_mime'].';base64,'.$options['image_base64']]],
+            ];
+        }
         if (($options['json'] ?? false) === true) $payload['response_format'] = ['type' => 'json_object'];
 
         $response = $this->request($provider, fn ($http) => $http->post(rtrim($provider->base_url, '/').'/chat/completions', $payload));

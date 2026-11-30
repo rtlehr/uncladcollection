@@ -364,6 +364,14 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
         Route::resource('images', ImageController::class)
             ->middleware('permission:manage_images');
 
+        Route::post('/ai-content/field-assistance', \App\Http\Controllers\Admin\FieldAssistanceController::class)
+            ->middleware(['permission:manage_ai_content', 'block.impersonation', 'throttle:6,1'])
+            ->name('ai-content.field-assistance');
+
+        Route::post('/ai-content/image-field-assistance', \App\Http\Controllers\Admin\ImageFieldAssistanceController::class)
+            ->middleware(['permission:manage_ai_content', 'block.impersonation', 'throttle:6,1'])
+            ->name('ai-content.image-field-assistance');
+
         Route::get('/ai-providers', [AiProviderController::class, 'index'])->middleware('permission:manage_ai_content')->name('ai-providers.index');
         Route::post('/ai-providers', [AiProviderController::class, 'store'])->middleware('permission:manage_ai_content')->name('ai-providers.store');
         Route::put('/ai-providers/assignments', [AiProviderController::class, 'saveAssignments'])->middleware('permission:manage_ai_content')->name('ai-providers.assignments');

@@ -38,7 +38,10 @@ class FormDefinitionValidator
             'definition.notifications.respondent_body'=>'nullable|string|max:20000',
             'definition.notifications.auto_ticket'=>'sometimes|boolean',
             'definition.fields'=>'present|array|max:50',
-            'definition.fields.*'=>'required|array:id,type,label,placeholder,required,default,options,html,width,tablet_width,mobile_width,condition,min_length,max_length,min_value,max_value,file_types,file_max_mb,file_max_count',
+            'definition.fields.*'=>'required|array:id,type,label,placeholder,required,default,options,html,width,tablet_width,mobile_width,condition,min_length,max_length,min_value,max_value,file_types,file_max_mb,file_max_count,ai_actions,ai_instructions',
+            'definition.fields.*.ai_actions'=>'sometimes|array|max:5',
+            'definition.fields.*.ai_actions.*'=>'required|in:generate,rewrite,proofread,shorten,expand',
+            'definition.fields.*.ai_instructions'=>'nullable|string|max:1000',
             'definition.fields.*.id'=>'required|uuid|distinct',
             'definition.fields.*.type'=>['required',Rule::in(self::TYPES)],
             'definition.fields.*.label'=>'required|string|max:150',
@@ -80,6 +83,8 @@ class FormDefinitionValidator
         $purifier = new \HTMLPurifier($config);
         foreach (['instructions','success'] as $key) $data[$key]=$purifier->purify($data[$key]??'');
         foreach ($data['fields'] as $i=>&$field) {
+            if (!in_array($field['type'], ['text','textarea'], true)) unset($field['ai_actions'], $field['ai_instructions']);
+            elseif (isset($field['ai_actions'])) $field['ai_actions'] = array_values(array_unique($field['ai_actions']));
             $field['required']=(bool)$field['required'];
             $field['placeholder']=$field['placeholder']??'';
             $field['default']=$field['default']??'';

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import AiAssistButton from '@/components/ai/AiAssistButton.vue';
 
 const props = withDefaults(
     defineProps<{
@@ -9,6 +10,11 @@ const props = withDefaults(
         error?: string | null;
         required?: boolean;
         layout?: 'vertical' | 'horizontal';
+        aiText?: string | null;
+        aiField?: string;
+        aiMaxLength?: number;
+        aiSingleLine?: boolean;
+        aiDisabled?: boolean;
     }>(),
     {
         forId: undefined,
@@ -18,6 +24,8 @@ const props = withDefaults(
         layout: 'vertical',
     },
 );
+
+const emit = defineEmits<{ 'update:aiText': [value: string] }>();
 
 const descriptionId = computed(() =>
     props.forId && props.description
@@ -76,6 +84,8 @@ const errorId = computed(() =>
                 :error-id="errorId"
                 :invalid="Boolean(error)"
             />
+
+            <AiAssistButton v-if="aiText !== undefined" :model-value="aiText ?? ''" :field="aiField ?? label" :max-length="aiMaxLength" :single-line="aiSingleLine" :disabled="aiDisabled" @update:model-value="emit('update:aiText', $event)" />
 
             <p
                 v-if="description && layout === 'vertical'"

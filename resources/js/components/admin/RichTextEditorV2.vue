@@ -36,6 +36,10 @@ import Underline from '@tiptap/extension-underline';
 import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import { computed, ref, watch } from 'vue';
+import type { Editor } from '@tiptap/core';
+import AiAssistButton from '@/components/ai/AiAssistButton.vue';
+import { DOMSerializer, type Mark } from '@tiptap/pm/model';
+import { useFieldAssistance } from '@/composables/useFieldAssistance';
 
 
 import BlogArticleImageDialog from '@/components/admin/BlogArticleImageDialog.vue';
@@ -50,7 +54,7 @@ import CmsImageField from '@/components/admin/cms/CmsImageField.vue';
 import { Button } from '@/components/ui/button';
 import type { UploadedBlogArticleImage } from '@/lib/blogArticleImageUpload';
 
-const props = defineProps<{ modelValue: string; cms?: boolean; canUseAssetLibrary?: boolean }>();
+const props = defineProps<{ modelValue: string; cms?: boolean; canUseAssetLibrary?: boolean; aiAssist?: boolean; aiField?: string; aiMaxLength?: number; aiDisabled?: boolean }>();
 
 const emit = defineEmits<{
     'update:modelValue': [value: string];
@@ -320,6 +324,62 @@ const BlogImage = Image.extend({
     },
 });
 
+// Only replace a single contiguous run of formatted text, or draft into an empty editor.
+// Never replace embedded media, links with distinct marks, or an entire mixed-format document.
+const aiTarget = ref<{ from: number; to: number; text: string; key: string; empty: boolean } | null>(null);
+const aiError = ref('');
+const aiAvailable = useFieldAssistance();
+function syncAiTarget(ed: Editor) {
+    if (!props.aiAssist) return;
+    const { doc, selection } = ed.state;
+    let { from, to } = selection;
+    if (doc.childCount === 1 && doc.firstChild?.type.name === 'paragraph' && doc.firstChild.content.size === 0) {
+        aiTarget.value = { from: 1, to: 1, text: '', key: ed.getHTML() + ':empty', empty: true };
+        return;
+    }
+    // A single text-only paragraph can be assisted without selecting it.
+    if (selection.empty && doc.childCount === 1 && doc.firstChild?.isTextblock && doc.firstChild.childCount === 1 && doc.firstChild.firstChild?.isText) {
+        from = 1;
+        to = doc.firstChild.nodeSize - 1;
+    }
+    if (from === to || !doc.resolve(from).sameParent(doc.resolve(to))) { aiTarget.value = null; return; }
+    let textNodes = 0;
+    let hasAtom = false;
+    doc.nodesBetween(from, to, node => {
+        if (node.isText) textNodes++;
+        else if (node.isInline || node.isAtom) hasAtom = true;
+    });
+    if (textNodes !== 1 || hasAtom) { aiTarget.value = null; return; }
+    const text = doc.textBetween(from, to);
+    aiTarget.value = text.trim() ? { from, to, text, key: ed.getHTML() + ':' + from + ':' + to, empty: false } : null;
+}
+function applyAiText(text: string) {
+    const ed = editor.value;
+    const target = aiTarget.value;
+    if (!ed || !target || !aiAvailable.value || codeView.value || props.aiDisabled || !text.trim()) return;
+    const key = ed.getHTML() + (target.empty ? ':empty' : ':' + target.from + ':' + target.to);
+    if (key !== target.key) { aiError.value = 'The editor changed. Select the passage again.'; return; }
+    aiError.value = '';
+    const { state } = ed;
+    // Insert text as document nodes, never interpret model output as HTML.
+    const tr = state.tr;
+    if (target.empty) {
+        const paragraphs = text.split(/\r?\n/).map(line => state.schema.nodes.paragraph.create(null, line ? state.schema.text(line) : undefined));
+        tr.replaceWith(0, state.doc.content.size, paragraphs);
+    } else {
+        if (/[\r\n]/.test(text)) return;
+        let marks: readonly Mark[] = [];
+        state.doc.nodesBetween(target.from, target.to, node => { if (node.isText) marks = node.marks; });
+        tr.replaceWith(target.from, target.to, state.schema.text(text, marks));
+    }
+    if (props.aiMaxLength !== undefined) {
+        const container = document.createElement('div');
+        container.appendChild(DOMSerializer.fromSchema(state.schema).serializeFragment(tr.doc.content));
+        if (container.innerHTML.length > props.aiMaxLength) { aiError.value = 'The suggestion would exceed the editor character limit. Generate a shorter suggestion.'; return; }
+    }
+    ed.view.dispatch(tr);
+}
+
 const editor = useEditor({
     content: props.modelValue,
     extensions: [
@@ -374,6 +434,8 @@ const editor = useEditor({
             return false;
         },
     },
+    onCreate: ({ editor }) => syncAiTarget(editor),
+    onTransaction: ({ editor }) => syncAiTarget(editor),
     onUpdate: ({ editor }) => {
         const html = editor.getHTML();
         htmlCode.value = html;
@@ -984,6 +1046,12 @@ function insertEditedLibraryImage(
             </div>
         </div>
 
+        <div v-if="aiAssist && aiAvailable && !codeView" class="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+            <AiAssistButton :model-value="aiTarget?.text ?? ''" :context-key="aiTarget?.key" :field="aiField ?? 'Formatted content'" :disabled="!aiTarget || aiDisabled" :single-line="!aiTarget?.empty" :max-length="aiMaxLength" :undo="false" @update:model-value="applyAiText" />
+            <span v-if="aiTarget && !aiTarget.empty" class="text-xs text-muted-foreground">AI edits only the selected text (or a single text paragraph). Use editor Undo to restore.</span>
+            <span v-else-if="!aiTarget" class="text-xs text-muted-foreground">Select a continuous passage with the same formatting to use AI.</span>
+            <p v-if="aiError" role="alert" class="text-sm text-destructive">{{ aiError }}</p>
+        </div>
         <label v-if="codeView" for="blog-html-source" class="sr-only">Blog post HTML source</label>
 
         <textarea

@@ -48,6 +48,7 @@ type SupportFormHandle = {
 
 defineProps<{
     supportPage: SupportPageContent;
+    supportAiAvailable?: boolean;
     categories: Category[];
     isAuthenticated: boolean;
     mode: 'guest' | 'member';
@@ -287,7 +288,7 @@ async function chooseCategory(categoryId: number): Promise<void> {
                     </div>
                 </aside>
 
-                <PublicSupportRequestForm
+                <PublicSupportRequestForm :ai-available="supportAiAvailable"
                     ref="requestForm"
                     :mode="mode"
                     :categories="categories"

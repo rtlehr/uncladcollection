@@ -36,6 +36,9 @@ class AiProviderSeeder extends Seeder
         ]);
 
         foreach (array_keys(AiFeatureCatalog::FEATURES) as $feature) {
+            if (in_array($feature, ['field_assistance', 'customer_field_assistance'], true)) {
+                continue; // Require an explicit assignment for the new field assistant.
+            }
             AiFeatureAssignment::query()->firstOrCreate(['feature' => $feature], [
                 'primary_provider_id' => $ollama->id,
                 'primary_model' => $ollama->default_model,

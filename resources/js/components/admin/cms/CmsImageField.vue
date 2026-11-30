@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, onBeforeUnmount } from 'vue';
+import ImageAiAssist from '@/components/ai/ImageAiAssist.vue';
 import { Button } from '@/components/ui/button';
 import ImagePickerDialog, { type LibraryImage } from '@/components/admin/ImagePickerDialog.vue';
 import ImageEditorDialog from '@/components/media/ImageEditorDialog.vue';
 import { IMAGE_EDITOR_PRESETS } from '@/config/imageEditorPresets';
 
-const props = defineProps<{ modelValue: string; blockType: string; canUseAssetLibrary: boolean }>();
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
+const props = defineProps<{ modelValue: string; blockType: string; canUseAssetLibrary: boolean; aiAlt?: boolean; aiCaption?: boolean }>();
+const emit = defineEmits<{ 'update:modelValue': [value: string]; 'ai-alt': [value: string]; 'ai-caption': [value: string] }>();
 const picker = ref<'cms' | 'assets' | null>(null);
 const editing = ref(false);
 const source = ref<string | null>(null);
@@ -60,6 +61,7 @@ function apply(payload: { file: File; previewUrl: string }) { URL.revokeObjectUR
             <Button v-if="canUseAssetLibrary" type="button" variant="outline" :disabled="busy" @click="picker='assets'">Choose marketplace image</Button>
             <Button type="button" variant="outline" :disabled="busy" @click="fileInput?.click()">Upload image</Button>
             <Button type="button" variant="outline" :disabled="busy || !modelValue" @click="edit(modelValue)">Edit image</Button>
+            <ImageAiAssist :image="modelValue" :context="`CMS ${blockType} image`" :allow-alt="aiAlt" :allow-caption="aiCaption" @alt="emit('ai-alt',$event)" @caption="emit('ai-caption',$event)" />
             <Button type="button" variant="ghost" :disabled="busy || !modelValue" @click="emit('update:modelValue','')">Remove from block</Button>
         </div>
         <p v-if="busy" role="status" class="text-xs">Saving image…</p>

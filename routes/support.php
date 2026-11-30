@@ -5,6 +5,7 @@ use App\Http\Controllers\Support\MemberSupportController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('support')->name('support.')->group(function (): void {
+    Route::post('/ai-assistance', [\App\Http\Controllers\CustomerFieldAssistanceController::class, 'support'])->middleware('throttle:6,1');
     Route::get('/', [GuestSupportController::class, 'landing'])->name('landing');
     Route::get('/create', [GuestSupportController::class, 'create'])->name('create');
     Route::post('/', [GuestSupportController::class, 'store'])->middleware('throttle:support-public')->name('store');

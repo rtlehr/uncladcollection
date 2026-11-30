@@ -161,7 +161,7 @@ function cancel() {
                     description="Write the article title, summary, and full content."
                 >
                     <FormGrid :columns="2">
-                        <FormField label="Title" for-id="title" required :error="form.errors.title">
+                        <FormField v-model:ai-text="form.title" ai-field="Blog article title" :ai-max-length="255" ai-single-line :ai-disabled="form.processing" label="Title" for-id="title" required :error="form.errors.title">
                             <Input id="title" v-model="form.title" placeholder="Blog post title" />
                         </FormField>
 
@@ -176,7 +176,7 @@ function cancel() {
                     </FormGrid>
 
                     <div class="mt-6">
-                        <FormField label="Excerpt" for-id="excerpt" :error="form.errors.excerpt">
+                        <FormField v-model:ai-text="form.excerpt" ai-field="Blog article excerpt" :ai-max-length="2000" :ai-disabled="form.processing" label="Excerpt" for-id="excerpt" :error="form.errors.excerpt">
                             <textarea
                                 id="excerpt"
                                 v-model="form.excerpt"
@@ -188,7 +188,7 @@ function cancel() {
 
                     <div class="mt-6">
                         <FormField label="Content" for-id="content" required :error="form.errors.content">
-                            <RichTextEditor v-model="form.content" />
+                            <RichTextEditor v-model="form.content" ai-assist ai-field="Blog article content" :ai-disabled="form.processing" />
                         </FormField>
                     </div>
                 </FormSection>
