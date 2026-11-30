@@ -9,11 +9,12 @@ class TemplateLibrary
 {
     public function metadata(object $row): array
     {
-        $path = $row->thumbnail_media_id ? DB::table('cms_media')->where('id',$row->thumbnail_media_id)->value('path') : null;
+        $path = property_exists($row, 'library_thumbnail_path') ? $row->library_thumbnail_path : ($row->thumbnail_media_id ? DB::table('cms_media')->where('id',$row->thumbnail_media_id)->value('path') : null);
+        $category = property_exists($row, 'library_category_name') ? $row->library_category_name : ($row->category_id ? DB::table('cms_template_categories')->where('id',$row->category_id)->value('name') : null);
         $url=$path ? Storage::disk('public')->url($path) : null;
         $base=rtrim(config('app.url'),'/');
         if ($url && $base && str_starts_with($url,$base.'/')) $url=substr($url,strlen($base));
-        return ['category_id'=>$row->category_id, 'category'=>$row->category_id ? DB::table('cms_template_categories')->where('id',$row->category_id)->value('name') : null,
+        return ['category_id'=>$row->category_id, 'category'=>$category,
             'tags'=>json_decode($row->tags ?? '[]',true), 'thumbnail_media_id'=>$row->thumbnail_media_id,
             'thumbnail_url'=>$url,
             'created_at'=>$row->created_at,'updated_at'=>$row->updated_at];

@@ -33,7 +33,7 @@ class CmsPublicFormController extends Controller
             $request->merge(['answers'=>is_string($raw)?json_decode($raw,true):$raw]);
         }
         $data=$request->validate(['revision'=>'required|integer','answers'=>'present|array|max:50','website'=>'nullable|string|max:200','attachments'=>'sometimes|array|max:50','completion_token'=>'nullable|string|max:2048']);
-        if (!empty($data['website'])) throw ValidationException::withMessages(['website'=>'Submission could not be accepted.']);
+        if (trim($data['website'] ?? '') !== '') throw ValidationException::withMessages(['website'=>'Submission could not be accepted.']);
         $stored=[];
         try { return DB::transaction(function() use ($request,$id,$data,&$stored) {
             $form=CmsForm::where('public_id',$id)->lockForUpdate()->firstOrFail();
@@ -97,7 +97,8 @@ class CmsPublicFormController extends Controller
             foreach ($uploads as $key=>$files) foreach ($files??[] as $index=>$file) {
                 $path=$submissionId.'/'.(string)\Illuminate\Support\Str::uuid();
                 $stored[]=$path;
-                \Illuminate\Support\Facades\Storage::disk('cms-form-attachments')->putFileAs((string)$submissionId,$file,basename($path));
+                $written = \Illuminate\Support\Facades\Storage::disk('cms-form-attachments')->putFileAs((string)$submissionId,$file,basename($path));
+                abort_unless($written === $path, 503, 'Attachment storage is temporarily unavailable. Please try again.');
                 DB::table('cms_form_attachments')->insert(['cms_form_submission_id'=>$submissionId,'field_id'=>$key,'name'=>$answers[$key][$index],'path'=>$path,'size'=>$file->getSize(),'mime'=>$file->getMimeType(),'created_at'=>now(),'updated_at'=>now()]);
             }
             $form->increment('accepted_submissions');

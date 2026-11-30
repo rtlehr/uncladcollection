@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import type { SharedData } from '@/types';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import { home } from '@/routes';
 
-const page = usePage();
-const name = page.props.name;
+const page = usePage<SharedData>();
+const name = computed(() => page.props.site?.name || 'Marketplace Platform');
 
 defineProps<{
     title?: string;

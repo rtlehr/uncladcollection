@@ -28,6 +28,7 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
 
             'name' => config('app.name'),
+            'platform_name' => config('app.platform_name'),
             'cms_embed_providers' => fn () => config('cms-embeds', []),
 
             'auth' => fn () => [
@@ -190,35 +191,35 @@ class HandleInertiaRequests extends Middleware
             }
         }
 
+        $siteName = marketplace_site_name();
+        $firstText = static function (...$values): ?string {
+            foreach ($values as $value) {
+                if (is_string($value) && trim($value) !== '') {
+                    return trim($value);
+                }
+            }
+
+            return null;
+        };
+
         return [
             'site_url' => rtrim(config('app.url'), '/'),
-            'site_name' => data_get(
-                $settings,
-                'general.site_name',
-                config('app.name'),
+            'site_name' => $siteName,
+            'default_title' => $firstText(
+                data_get($settings, 'seo.default_meta_title'),
+                data_get($settings, 'seo.default_title'),
+                $siteName,
             ),
-            'default_title' => data_get(
-                $settings,
-                'seo.default_title',
-                data_get(
-                    $settings,
-                    'general.site_name',
-                    config('app.name'),
-                ),
+            'default_description' => $firstText(
+                data_get($settings, 'seo.default_meta_description'),
+                data_get($settings, 'seo.default_description'),
+                data_get($settings, 'general.site_tagline'),
+                'Explore our website and discover what we offer.',
             ),
-            'default_description' => data_get(
-                $settings,
-                'seo.default_description',
-                data_get(
-                    $settings,
-                    'general.site_tagline',
-                    'Explore our website and discover what we offer.',
-                ),
-            ),
-            'default_image_url' => data_get(
-                $settings,
-                'seo.default_social_image',
-                data_get($settings, 'branding.social_image', $logo('logo_full', 'site_logo')),
+            'default_image_url' => $firstText(
+                data_get($settings, 'seo.default_social_image'),
+                data_get($settings, 'branding.social_image'),
+                $logo('logo_full', 'site_logo'),
             ),
             'x_username' => $xUsername,
             'locale' => str_replace('-', '_', app()->getLocale()),

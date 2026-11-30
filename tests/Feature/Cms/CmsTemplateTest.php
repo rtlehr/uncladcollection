@@ -156,3 +156,13 @@ it('saves optional template metadata and a personal favorite in one creation req
     $this->postJson(route('admin.cms-templates.store'),[...cmsTemplatePayload(),'name'=>'No metadata'])->assertCreated();
     $this->assertDatabaseCount('cms_template_favorites',1);
 });
+
+it('lists category and thumbnail metadata without making the personal library cacheable', function () {
+    $admin=cmsTemplateAdmin(); $this->actingAs($admin);
+    $category=$this->postJson(route('admin.cms-templates.categories.store'),['name'=>'Catalog'])->assertOk()->json();
+    $media=\Illuminate\Support\Facades\DB::table('cms_media')->insertGetId(['title'=>'Preview','path'=>'cms-media/catalog.jpg','uploaded_by'=>$admin->id,'created_at'=>now(),'updated_at'=>now()]);
+    $created=$this->postJson(route('admin.cms-templates.store'),[...cmsTemplatePayload(),'category_id'=>$category['id'],'thumbnail_media_id'=>$media])->assertCreated()->json();
+    $this->postJson(route('admin.cms-templates.store'),[...cmsTemplatePayload(),'name'=>'Without metadata'])->assertCreated();
+    $response=$this->getJson(route('admin.cms-templates.index'))->assertOk()->assertJsonPath('templates.0.category','Catalog')->assertJsonPath('templates.0.thumbnail_url',$created['thumbnail_url'])->assertJsonPath('templates.1.category',null)->assertJsonPath('templates.1.thumbnail_url',null);
+    expect($response->headers->get('Cache-Control'))->toContain('private')->toContain('no-store');
+});

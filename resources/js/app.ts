@@ -8,7 +8,10 @@ import PublicBlankLayout from '@/layouts/PublicBlankLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+// Read the installation identity at runtime, not from the shared build.
+const appName = typeof document !== 'undefined'
+    ? document.querySelector<HTMLMetaElement>('meta[name="mercantile-site-name"]')?.content.trim() || 'The Mercantile'
+    : 'The Mercantile';
 
 createInertiaApp({
     title: (title) => {

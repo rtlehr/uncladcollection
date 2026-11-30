@@ -39,6 +39,7 @@ watch(() => props.modelValue, value => {
 .cms-rich-text :deep(h2) { font-size: 1.4em; font-weight: 600; }
 .cms-rich-text :deep(h3) { font-size: 1.2em; font-weight: 600; }
 .cms-rich-text :deep(a) { text-decoration: underline; }
+.cms-rich-text :deep(pre) { max-width: 100%; overflow-x: auto; }
 .cms-rich-text :deep(img) { max-width: 100%; height:auto; }
 .cms-rich-text :deep(blockquote) { border-inline-start: 3px solid currentColor; padding-inline-start: 1em; }
 .cms-rich-text :deep(p) { margin-block: .4em; }

@@ -42,5 +42,6 @@ export type Site = {
 
 export type SharedData = {
     auth: Auth;
+    platform_name?: string;
     site?: Site;
 };

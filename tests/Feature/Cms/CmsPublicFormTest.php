@@ -64,3 +64,9 @@ it('rejects invalid conditional references and reversed numeric limits',function
     unset($d['fields'][0]['condition']); $d['fields'][0]['type']='number'; $d['fields'][0]['min_value']=10; $d['fields'][0]['max_value']=2;
     expect(fn()=>app(\App\Services\Cms\FormDefinitionValidator::class)->validate($d))->toThrow(\Illuminate\Validation\ValidationException::class);
 });
+
+it('rejects zero as a populated honeypot rather than treating it as empty', function () {
+    [$form,$version,$answers]=publicCmsForm();
+    $this->postJson('/cms-forms/'.$form->public_id,['revision'=>1,'answers'=>$answers,'website'=>'0'])->assertUnprocessable()->assertJsonValidationErrors('website');
+    $this->assertDatabaseCount('cms_form_submissions',0);
+});

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue';
+import {computed, ref, watch, useId} from 'vue';
 async function jsonRequest(url:string,body?:unknown){
  const headers:Record<string,string>={Accept:'application/json'};
  if(body!==undefined){if(!(body instanceof FormData))headers['Content-Type']='application/json';const token=document.cookie.split('; ').find(c=>c.startsWith('XSRF-TOKEN='));if(token)headers['X-XSRF-TOKEN']=decodeURIComponent(token.slice('XSRF-TOKEN='.length));const meta=document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');if(meta)headers['X-CSRF-TOKEN']=meta;}
@@ -13,6 +13,10 @@ const props=defineProps<{settings:Record<string,string|number|null>;device:CmsDe
 const loaded=ref<Definition|null>(null),revision=ref(0),answers=ref<Record<string,string|string[]|boolean|number>>({}),errors=ref<Record<string,string[]>>({}),message=ref(''),success=ref(false),busy=ref(false),website=ref('');
 const unavailable=ref(''),completionToken=ref<string|null>(null);
 const attachments=ref<Record<string,File[]>>({});
+const uid=useId();
+const fieldErrors=(id:string)=>Object.entries(errors.value).filter(([k])=>k==='answers.'+id||k==='attachments.'+id||k.startsWith('attachments.'+id+'.')).flatMap(([,v])=>v);
+const errorId=(id:string)=>`${uid}-${id}-errors`;
+const describedBy=(id:string)=>fieldErrors(id).length?errorId(id):undefined;
 const definition=computed(()=>props.definition??loaded.value);
 let request=0;
 watch(()=>props.settings.form_id,async id=>{const seq=++request;loaded.value=null;unavailable.value='';completionToken.value=null;message.value='';success.value=false;if(!id||props.definition)return;try{const {data}=await jsonRequest('/cms-forms/'+encodeURIComponent(String(id)));if(seq===request){loaded.value=data.definition;revision.value=data.revision;unavailable.value=data.unavailable_reason??'';completionToken.value=data.completion_token??null;}}catch{if(seq===request)message.value='Form unavailable.';}},{immediate:true});
@@ -30,18 +34,18 @@ async function submit(){if(props.preview||props.definition||busy.value||unavaila
  <h2 class="text-xl font-semibold">{{definition.title}}</h2><div v-if="definition.instructions" class="prose max-w-none" v-html="definition.instructions"/>
  <div v-if="success" role="status" class="rounded border p-3 prose max-w-none" v-html="message"/>
  <p v-else-if="unavailable && !preview && !props.definition" role="status" class="rounded border p-3">{{unavailable}}</p>
- <form v-else @submit.prevent="submit" class="space-y-3">
+ <form v-else @submit.prevent="submit" class="space-y-3" :aria-busy="busy">
  <fieldset :disabled="busy" class="grid grid-cols-12" :style="{gap:`${settings.gap??12}px`}">
  <div v-for="f in visibleFields" :key="f.id" class="min-w-0 space-y-1" :style="{gridColumn:`span ${span(f)}`,color:String(settings.label_color||'inherit')}">
  <div v-if="f.type==='instructions'" class="prose max-w-none" v-html="f.html"/>
  <template v-else>
- <fieldset v-if="['radio','checkboxes'].includes(f.type)" class="space-y-1"><legend>{{f.label}}{{f.required?' *':''}}</legend><label v-for="option in f.options" :key="option" class="flex items-center gap-2"><input v-model="answers[f.id]" :type="f.type==='radio'?'radio':'checkbox'" :name="f.id" :value="option"/>{{option}}</label></fieldset>
- <label v-else-if="f.type==='consent'" class="flex items-center gap-2"><input v-model="answers[f.id]" type="checkbox" :required="f.required"/>{{f.label}}{{f.required?' *':''}}</label>
+ <fieldset v-if="['radio','checkboxes'].includes(f.type)" class="min-w-0 space-y-1" :aria-describedby="describedBy(f.id)" :aria-invalid="!!fieldErrors(f.id).length"><legend>{{f.label}}{{f.required?' *':''}}</legend><label v-for="option in f.options" :key="option" class="flex items-center gap-2"><input v-model="answers[f.id]" :type="f.type==='radio'?'radio':'checkbox'" :name="`${uid}-${f.id}`" :value="option" :required="f.type==='radio'&&f.required"/>{{option}}</label></fieldset>
+ <label v-else-if="f.type==='consent'" class="flex items-center gap-2"><input v-model="answers[f.id]" type="checkbox" :required="f.required" :aria-describedby="describedBy(f.id)" :aria-invalid="!!fieldErrors(f.id).length"/>{{f.label}}{{f.required?' *':''}}</label>
  <label v-else class="block">{{f.label}}{{f.required?' *':''}}
- <template v-if="f.type==='file'"><input type="file" :accept="accept(f)" :multiple="(f.file_max_count??1)>1" :required="f.required" :disabled="preview||!!props.definition" class="block w-full rounded border p-2" @change="selectFiles(f,$event)"/><span class="block text-xs">{{accept(f)}} · {{f.file_max_mb??5}} MB per file · {{f.file_max_count??1}} file(s)</span></template><textarea v-else-if="f.type==='textarea'" v-model="answers[f.id]" :required="f.required" :placeholder="f.placeholder" class="block w-full rounded border p-2 text-foreground" :style="inputStyle"  :minlength="f.min_length??undefined" :maxlength="f.max_length??undefined" rows="4"/>
- <select v-else-if="f.type==='select'" v-model="answers[f.id]" :required="f.required" class="block w-full rounded border p-2 text-foreground" :style="inputStyle"><option value="">Select an option</option><option v-for="option in f.options" :key="option">{{option}}</option></select>
- <input v-else v-model="answers[f.id]" :type="f.type" :required="f.required" :placeholder="f.placeholder" class="block w-full rounded border p-2 text-foreground" :style="inputStyle" :minlength="f.min_length??undefined" :maxlength="f.max_length??undefined" :min="f.min_value??undefined" :max="f.max_value??undefined" :step="f.type==='number'?'any':undefined"/>
- </label><p v-for="error in Object.entries(errors).filter(([k])=>k==='answers.'+f.id||k==='attachments.'+f.id||k.startsWith('attachments.'+f.id+'.')).flatMap(([,v])=>v)" :key="error" class="text-sm text-destructive">{{error}}</p></template></div></fieldset>
+ <template v-if="f.type==='file'"><input :aria-describedby="describedBy(f.id)" :aria-invalid="!!fieldErrors(f.id).length" type="file" :accept="accept(f)" :multiple="(f.file_max_count??1)>1" :required="f.required" :disabled="preview||!!props.definition" class="block w-full min-w-0 max-w-full rounded border p-2" @change="selectFiles(f,$event)"/><span class="block text-xs">{{accept(f)}} · {{f.file_max_mb??5}} MB per file · {{f.file_max_count??1}} file(s)</span></template><textarea v-else-if="f.type==='textarea'" :aria-describedby="describedBy(f.id)" :aria-invalid="!!fieldErrors(f.id).length" v-model="answers[f.id]" :required="f.required" :placeholder="f.placeholder" class="block w-full min-w-0 max-w-full rounded border p-2 text-foreground" :style="inputStyle"  :minlength="f.min_length??undefined" :maxlength="f.max_length??undefined" rows="4"/>
+ <select v-else-if="f.type==='select'" :aria-describedby="describedBy(f.id)" :aria-invalid="!!fieldErrors(f.id).length" v-model="answers[f.id]" :required="f.required" class="block w-full min-w-0 max-w-full rounded border p-2 text-foreground" :style="inputStyle"><option value="">Select an option</option><option v-for="option in f.options" :key="option">{{option}}</option></select>
+ <input v-else :aria-describedby="describedBy(f.id)" :aria-invalid="!!fieldErrors(f.id).length" v-model="answers[f.id]" :type="f.type" :required="f.required" :placeholder="f.placeholder" class="block w-full min-w-0 max-w-full rounded border p-2 text-foreground" :style="inputStyle" :minlength="f.min_length??undefined" :maxlength="f.max_length??undefined" :min="f.min_value??undefined" :max="f.max_value??undefined" :step="f.type==='number'?'any':undefined"/>
+ </label><div v-if="fieldErrors(f.id).length" :id="errorId(f.id)" class="text-sm text-destructive"><p v-for="(error,i) in fieldErrors(f.id)" :key="i">{{error}}</p></div></template></div></fieldset>
  <div class="sr-only" aria-hidden="true"><label>Website<input v-model="website" tabindex="-1" autocomplete="off"/></label></div>
  <p v-for="error in errors.attachments??[]" :key="error" class="text-sm text-destructive">{{error}}</p><p v-if="message" role="alert" class="text-sm text-destructive">{{message}}</p>
  <button type="submit" :disabled="preview||!!props.definition||busy" class="rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-60" :style="{backgroundColor:String(settings.button_color||''),color:String(settings.button_text||''),borderRadius:`${settings.radius??6}px`}">{{busy?'Submitting…':definition.submit_label}}</button>

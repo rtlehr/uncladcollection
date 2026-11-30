@@ -28,7 +28,7 @@ const layoutStyle = computed(() => ({
 
         <PublicSiteHeader />
 
-        <main id="main-content">
+        <main id="main-content" tabindex="-1">
             <slot />
         </main>
 

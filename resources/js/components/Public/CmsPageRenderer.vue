@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import PublicPageLayout from '@/components/Public/PublicPageLayout.vue';
 import CmsLayoutContent from '@/components/Public/CmsLayoutContent.vue';
-import { type CmsDesignNode, type CmsDevice } from '@/lib/cmsStyle';
+import { cmsDeviceForWidth, type CmsDesignNode, type CmsDevice } from '@/lib/cmsStyle';
 import type { DynamicItem } from '@/components/admin/cms/CmsDynamicBlock.vue';
 type Block = CmsDesignNode & { id: string; type: string; settings: Record<string,string|number|null> };
 type Column = CmsDesignNode & { id:string; width:number; blocks:Block[] };
@@ -12,7 +12,7 @@ const width=ref(1280);
 const resize=()=>{width.value=window.innerWidth;};
 onMounted(()=>{resize();window.addEventListener('resize',resize);});
 onUnmounted(()=>window.removeEventListener('resize',resize));
-const device=computed<CmsDevice>(()=>width.value<768?'mobile':width.value<1024?'tablet':'desktop');
+const device=computed<CmsDevice>(()=>cmsDeviceForWidth(width.value));
 </script>
 <template>
     <div v-if="preview" class="bg-amber-100 p-2 text-center text-sm text-amber-950">Private revision preview · {{ revision ? `Revision ${revision} · ` : '' }}{{ device }}</div>

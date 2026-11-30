@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import CmsRichText from '@/components/admin/cms/CmsRichText.vue';
 import CmsFormBlock from '@/components/Public/CmsFormBlock.vue';
 import CmsEmbedBlock from '@/components/Public/CmsEmbedBlock.vue';
 import CmsResourcesBlock from '@/components/Public/CmsResourcesBlock.vue';
@@ -17,7 +16,7 @@ import CmsWebsiteBlock from '@/components/Public/CmsWebsiteBlock.vue';
 import {websiteBlockType} from '@/lib/cmsWebsiteBlocks';
 import CmsHomepageBlock from '@/components/admin/cms/CmsHomepageBlock.vue';
 import CmsStandardBlock from '@/components/admin/cms/CmsStandardBlock.vue';
-import { cmsContentBox, cmsSectionOuter, cmsSectionInner, cmsLayoutAlignment, effectiveCmsStyle, cmsHidden, cmsColumns, type CmsDesignNode, type CmsDevice } from '@/lib/cmsStyle';
+import { cmsContentBox, cmsSectionOuter, cmsSectionInner, cmsLayoutAlignment, effectiveCmsStyle, cmsHidden, cmsColumns, cmsDeviceForWidth, type CmsDesignNode, type CmsDevice } from '@/lib/cmsStyle';
 import type { DynamicItem } from '@/components/admin/cms/CmsDynamicBlock.vue';
 type Block = CmsDesignNode & { id: string; type: string; settings: Record<string,string|number|null> };
 type Column = CmsDesignNode & { id:string; width:number; blocks:Block[] };
@@ -27,14 +26,13 @@ const width=ref(1280);
 const resize=()=>{width.value=window.innerWidth;};
 onMounted(()=>{resize();window.addEventListener('resize',resize);});
 onUnmounted(()=>window.removeEventListener('resize',resize));
-const device=computed<CmsDevice>(()=>width.value<768?'mobile':width.value<1024?'tablet':'desktop');
+const device=computed<CmsDevice>(()=>cmsDeviceForWidth(width.value));
 const visible=(n:CmsDesignNode)=>!cmsHidden(n,device.value);
 const style=(n:CmsDesignNode)=>effectiveCmsStyle(n,device.value);
 const columns=(s:Section)=>cmsColumns(s,device.value,s.columns.map(visible));
 const homepageBlocks=['marketplace_search','statistics','advertisement'];
-const standard=['rich_text','image','video','hero','card'];
+const standard=['rich_text','image','video','hero','card','button','call_to_action'];
 const value=(b:Block,key:string)=>String(b.settings[key]??'');
-const safeUrl=(url:string)=>/^(https:\/\/[^\s\\]+|\/(?!\/)[^\s\\]*)$/i.test(url)?url:undefined;
 const items=(b:Block)=>(props.dynamicContent[b.type]??[]).slice(0,Math.max(1,Math.min(24,Number(b.settings.limit)||1)));
 const sectionVisible=(s:Section)=>{
     if(!visible(s)) return false;
@@ -55,11 +53,7 @@ const catalogCategory=(b:Block)=>props.catalog[b.type]?.category;
                         <p v-else-if="b.type==='text'" class="whitespace-pre-wrap break-words" :style="{textAlign:String(style(b).textAlign||b.settings.align||'left') as 'left'|'center'|'right'}">{{ value(b,'text') }}</p>
                         <div v-else-if="b.type==='spacer'" :style="{height:`${b.settings.height}px`}" />
                         <hr v-else-if="b.type==='divider'" />
-                        <div v-else-if="b.type==='button' || b.type==='call_to_action'" :style="{textAlign:String(b.settings.align||'left') as 'left'|'center'|'right'}" class="space-y-2">
-                            <template v-if="b.type==='call_to_action'"><h2 class="text-xl font-semibold">{{ value(b,'title') }}</h2><CmsRichText v-if="b.settings.description_html != null" :model-value="value(b,'description_html')" readonly/><p v-else>{{ value(b,'description') }}</p></template>
-                            <a :href="safeUrl(value(b,'url'))" class="inline-block rounded px-4 py-2" :class="b.settings.variant==='outline'?'border':'bg-[var(--brand-primary)] text-white'">{{ value(b,'label') }}</a>
-                        </div>
-                        <CmsHomepageBlock v-else-if="homepageBlocks.includes(b.type)" :type="b.type" :settings="b.settings" :statistics="Array.isArray(statistics)?{}:statistics" interactive />
+                        <CmsHomepageBlock v-else-if="homepageBlocks.includes(b.type)" :type="b.type" :settings="b.settings" :statistics="Array.isArray(statistics)?{}:statistics" :device="device" interactive />
                         <CmsFormBlock v-else-if="b.type==='form'" :settings="b.settings" :device="device" :preview="preview"/>
                         <CmsEmbedBlock v-else-if="b.type==='external_embed'" :settings="b.settings" :preview="preview" />
                         <CmsResourcesBlock v-else-if="b.type==='resources'" :settings="b.settings" :device="device" :preview="preview" />
@@ -71,7 +65,7 @@ const catalogCategory=(b:Block)=>props.catalog[b.type]?.category;
                         <CmsGalleryBlock v-else-if="galleryType(b.type)" :type="b.type" :settings="b.settings" :device="device" interactive />
                         <CmsInteractiveBlock v-else-if="interactiveType(b.type)" :type="b.type" :settings="b.settings" :block-id="b.id" />
                         <CmsWebsiteBlock v-else-if="websiteBlockType(b.type)" :type="b.type" :settings="b.settings" interactive />
-                        <CmsStandardBlock v-else-if="standard.includes(b.type)" :type="b.type" :settings="b.settings" interactive />
+                        <CmsStandardBlock v-else-if="standard.includes(b.type)" :type="b.type" :settings="b.settings" :device="device" interactive />
                         <div v-else-if="catalog[b.type]?.category==='dynamic' && items(b).length" class="grid gap-3" :style="{gridTemplateColumns:`repeat(${device==='mobile'?1:device==='tablet'?2:3},minmax(0,1fr))`}">
                             <a v-for="item in items(b)" :key="item.id" :href="item.url" class="overflow-hidden rounded border"><img v-if="item.image_url" :src="item.image_url" alt="" loading="lazy" class="aspect-video w-full object-cover"/><p class="p-3">{{ item.title }}</p></a>
                         </div>

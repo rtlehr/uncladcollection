@@ -43,7 +43,7 @@ class PageHelpSeeder extends Seeder
     private function defaults(): array
     {
         return [
-            ['admin.dashboard', 'Admin overview help', 'Use this dashboard to monitor the major operational areas of Unclad Collection.'],
+            ['admin.dashboard', 'Admin overview help', 'Use this dashboard to monitor the major operational areas of this website.'],
             ['admin.support.dashboard', 'Support dashboard help', 'Review ticket workload, response queues, priorities, and assignments.'],
             ['admin.page-help.index', 'Page Help administration', 'Create and maintain contextual documentation associated with registered page keys.'],
         ];

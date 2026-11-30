@@ -38,6 +38,9 @@ export function cmsStyle(style?: CmsStyle): CSSProperties {
 }
 
 export type CmsDevice = 'desktop' | 'tablet' | 'mobile';
+export function cmsDeviceForWidth(width: number): CmsDevice {
+    return width < 768 ? 'mobile' : width < 1024 ? 'tablet' : 'desktop';
+}
 export type CmsDeviceOverride = { style?: CmsStyle; hidden?: boolean; columns?: 'row' | 'stack'; widths?: number[] };
 export type CmsResponsive = Partial<Record<CmsDevice, CmsDeviceOverride>>;
 export type CmsDesignNode = { style_preset_id?: number; style?: CmsStyle; responsive?: CmsResponsive };

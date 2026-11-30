@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'The Mercantile'),
 
+    // Product identity is independent of the installation's public website name.
+    'platform_name' => 'The Mercantile',
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

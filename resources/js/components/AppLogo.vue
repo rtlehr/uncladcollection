@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import type { SharedData } from '@/types';
 
 const page = usePage<SharedData>();
 
-const siteName = page.props.site?.name ?? 'Marketplace Platform';
+const siteName = computed(() => page.props.site?.name || 'Marketplace Platform');
+const platformName = computed(() => page.props.platform_name || 'The Mercantile');
 </script>
 
 <template>
@@ -19,5 +21,6 @@ const siteName = page.props.site?.name ?? 'Marketplace Platform';
         <span class="mb-0.5 truncate leading-tight font-semibold">
             {{ siteName }}
         </span>
+        <span v-if="platformName !== siteName" class="truncate text-xs text-muted-foreground">{{ platformName }}</span>
     </div>
 </template>

@@ -32,3 +32,16 @@ it('rejects unknown file fields and forged filename answers',function(){
     $this->post($url,['revision'=>1,'answers'=>[],'attachments'=>[(string)Str::uuid()=>[UploadedFile::fake()->createWithContent('test.pdf',"%PDF-1.4\n%%EOF\n")]]],['Accept'=>'application/json'])->assertUnprocessable();
     $this->assertDatabaseCount('cms_form_attachments',0);
 });
+
+it('rolls back a submission when attachment storage returns failure', function () {
+    [$form,$key]=attachmentForm();
+    $disk=\Mockery::mock(\Illuminate\Filesystem\FilesystemAdapter::class);
+    $disk->shouldReceive('putFileAs')->once()->andReturn(false);
+    $disk->shouldReceive('delete')->once()->andReturn(true);
+    Storage::shouldReceive('disk')->with('cms-form-attachments')->andReturn($disk);
+    $file=UploadedFile::fake()->createWithContent('test.pdf',"%PDF-1.4\n%%EOF\n");
+    $this->post('/cms-forms/'.$form->public_id,['revision'=>1,'answers'=>[],'attachments'=>[$key=>[$file]]],['Accept'=>'application/json'])->assertStatus(503);
+    $this->assertDatabaseCount('cms_form_submissions',0);
+    $this->assertDatabaseCount('cms_form_attachments',0);
+    expect((int)$form->fresh()->accepted_submissions)->toBe(0);
+});
