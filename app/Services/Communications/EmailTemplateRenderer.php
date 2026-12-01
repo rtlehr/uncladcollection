@@ -4,7 +4,6 @@ namespace App\Services\Communications;
 
 use App\Models\EmailTemplate;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class EmailTemplateRenderer
@@ -34,13 +33,42 @@ class EmailTemplateRenderer
             }
         }
 
+        return $this->renderDraft($key, [
+            'subject' => $subject, 'preview_text' => $previewText,
+            'body_html' => $html, 'body_text' => $text,
+        ], $data);
+    }
+
+    /** Render editor content without looking up or modifying the saved template. */
+    public function renderDraft(string $key, array $draft, array $data): RenderedEmailTemplate
+    {
+        $data['site_name'] = marketplace_site_name();
+        $html = $draft['body_html'] ?? '';
+        $definition = config('communications.templates', [])[$key] ?? [];
+        $text = $draft['body_text'] ?? ($definition['body_text'] ?? strip_tags($html));
+        $preview = $draft['preview_text'] ?? ($definition['preview_text'] ?? null);
+
         return new RenderedEmailTemplate(
             key: $key,
-            subject: $this->replace($subject, $data, false),
-            previewText: $previewText ? $this->replace($previewText, $data, false) : null,
+            subject: $this->replace($draft['subject'] ?? '', $data, false),
+            previewText: $preview ? $this->replace($preview, $data, false) : null,
             html: $this->replace($html, $data, true),
             text: $this->replace($text, $data, false),
         );
+    }
+
+    public function variableProblems(EmailTemplate $template, array $draft): array
+    {
+        $present = $this->variablesIn(implode("\n", array_map(
+            fn ($field) => is_string($draft[$field] ?? null) ? $draft[$field] : '',
+            ['subject', 'preview_text', 'body_html', 'body_text'],
+        )));
+        $allowed = array_merge(['site_name'], $template->variables ?? [], $template->required_variables ?? []);
+
+        return [
+            'missing' => array_values(array_diff($template->required_variables ?? [], $present)),
+            'unknown' => array_values(array_diff($present, $allowed)),
+        ];
     }
 
     public function variablesIn(string $content): array

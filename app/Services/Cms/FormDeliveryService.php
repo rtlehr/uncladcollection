@@ -54,8 +54,13 @@ class FormDeliveryService {
         $this->finish($id,$action);
     }
     private function finish(int $id,callable $action):void {
-        try {$action();$status='sent';} catch (\Throwable $e) {$status='failed';}
+        try {$action();$kind=DB::table('cms_form_delivery_attempts')->where('id',$id)->value('kind');$status=$kind==='ticket'?'sent':$this->mailStatus();} catch (\Throwable $e) {$status='failed';}
         DB::table('cms_form_delivery_attempts')->where('id',$id)->update(['status'=>$status,'updated_at'=>now()]);
+    }
+    private function mailStatus():string {
+        return match(app(\App\Services\Communications\EmailDeliverySafety::class)->policy()['mode']) {
+            'redirect'=>'redirected', 'log','disabled'=>'suppressed', default=>'sent',
+        };
     }
     public function deliver(CmsFormSubmission $s):void {
         $s->loadMissing('version');$n=$s->version->definition['notifications']??[];
@@ -127,6 +132,7 @@ class FormDeliveryService {
                     }
                 } elseif($attempt->kind==='ticket') {$this->ticket($s);}
                 else throw new \RuntimeException('Unknown delivery');
+                if($status==='sent' && $attempt->kind!=='ticket') $status=$this->mailStatus();
             } catch (\Throwable $e) {
                 $status='failed';
                 if($attempt->kind==='staff'&&$retries<3) {

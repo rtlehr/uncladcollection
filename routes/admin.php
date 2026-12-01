@@ -226,6 +226,9 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
         Route::post('/communications/email-templates/{emailTemplate}/restore', [EmailTemplateController::class, 'restore'])
             ->middleware('permission:manage_communications')
             ->name('communications.email-templates.restore');
+        Route::post('/communications/email-templates/{emailTemplate}/preview', [EmailTemplateController::class, 'preview'])
+            ->middleware('permission:manage_communications')
+            ->name('communications.email-templates.preview');
         Route::post('/communications/email-templates/{emailTemplate}/test', [EmailTemplateController::class, 'sendTest'])
             ->middleware('permission:manage_communications')
             ->name('communications.email-templates.test');
@@ -240,8 +243,11 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             ->middleware('permission:manage_communications')
             ->name('communications.settings.edit');
         Route::put('/communications/settings', [CommunicationSettingController::class, 'update'])
-            ->middleware('permission:manage_communications')
+            ->middleware(['permission:manage_communications', 'block.impersonation'])
             ->name('communications.settings.update');
+        Route::post('/communications/settings/test-smtp', [CommunicationSettingController::class, 'testSmtp'])
+            ->middleware(['permission:manage_communications', 'block.impersonation', 'throttle:3,1'])
+            ->name('communications.settings.test-smtp');
 
         Route::get('/feature-management', [\App\Http\Controllers\Admin\MarketplaceFeatureController::class, 'index'])
             ->middleware('permission:manage_site_settings')->name('feature-management.index');

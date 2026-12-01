@@ -19,7 +19,7 @@ class EmailDeliveryLogController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
-            'status' => ['nullable', 'in:queued,pending,sent,failed'],
+            'status' => ['nullable', 'in:queued,pending,sent,failed,redirected,suppressed'],
             'template' => ['nullable', 'string', 'max:160'],
         ]);
 
@@ -71,15 +71,20 @@ class EmailDeliveryLogController extends Controller
 
         try {
             $rendered = $renderer->render($retry->template_key, $data);
+            $policy = app(\App\Services\Communications\EmailDeliverySafety::class)->policy();
             Mail::to($retry->recipient_email)->send(new RenderedTemplateMail($rendered));
+            if ($policy['mode'] !== 'normal') {
+                $retry->update(['subject' => $rendered->subject, 'status' => $policy['mode'] === 'redirect' ? 'redirected' : 'suppressed', 'context' => [...($retry->context ?? []), 'actual_recipient' => $policy['recipient']]]);
+                return back()->with('success', $policy['mode'] === 'redirect' ? 'Email routed to the configured test recipient.' : 'Email suppressed by safety mode.');
+            }
             $retry->update(['subject' => $rendered->subject, 'status' => 'sent', 'sent_at' => now()]);
         } catch (Throwable $exception) {
             $retry->update([
                 'status' => 'failed',
-                'failure_message' => $exception->getMessage(),
+                'failure_message' => 'Mail transport failed. Check configuration.',
                 'failed_at' => now(),
             ]);
-            report($exception);
+
 
             return back()->withErrors(['retry' => 'The email failed again. Review the failure details and mail configuration.']);
         }

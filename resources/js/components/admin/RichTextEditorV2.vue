@@ -54,7 +54,7 @@ import CmsImageField from '@/components/admin/cms/CmsImageField.vue';
 import { Button } from '@/components/ui/button';
 import type { UploadedBlogArticleImage } from '@/lib/blogArticleImageUpload';
 
-const props = defineProps<{ modelValue: string; cms?: boolean; canUseAssetLibrary?: boolean; aiAssist?: boolean; aiField?: string; aiMaxLength?: number; aiDisabled?: boolean }>();
+const props = defineProps<{ modelValue: string; cms?: boolean; emailMode?: boolean; canUseAssetLibrary?: boolean; aiAssist?: boolean; aiField?: string; aiMaxLength?: number; aiDisabled?: boolean }>();
 
 const emit = defineEmits<{
     'update:modelValue': [value: string];
@@ -70,6 +70,15 @@ function insertCmsImage() {
 }
 const codeView = ref(false);
 const htmlCode = ref(props.modelValue ?? '');
+const sourceTextarea = ref<HTMLTextAreaElement | null>(null);
+const isTemplateUrl = (value: string) => /^\{\{\s*[a-zA-Z0-9_.-]+\s*\}\}$/.test(value);
+const emailSourceWarning = ref('');
+function canRepresentEmailVariables(ed: Editor, source: string): boolean {
+    const variables = (html: string) => Array.from(html.matchAll(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g), match => match[1]).sort();
+    const valid = JSON.stringify(variables(source)) === JSON.stringify(variables(ed.getHTML()));
+    emailSourceWarning.value = valid ? '' : 'Visual mode cannot preserve every template variable in this HTML. Continue editing in HTML source.';
+    return valid;
+}
 const selectedImage = ref(false);
 const selectedImageSrc = ref<string | null>(null);
 const libraryOpen = ref(false);
@@ -386,16 +395,23 @@ const editor = useEditor({
         StarterKit.configure({
             link: false,
             underline: false,
+            ...(props.emailMode ? { codeBlock: false as const } : {}),
         }),
         Underline,
-        Highlight,
-        (props.cms ? Image : BlogImage).configure({
+        ...(props.emailMode ? [] : [Highlight, (props.cms ? Image : BlogImage).configure({
             inline: false,
             allowBase64: false,
-        }),
-        ...(props.cms ? [] : [SmartAssetCard]),
+        })]),
+        ...(props.cms || props.emailMode ? [] : [SmartAssetCard]),
         Link.configure({
             openOnClick: false,
+            ...(props.emailMode ? {
+                autolink: false,
+                linkOnPaste: false,
+                HTMLAttributes: { target: null, rel: null, class: null },
+                // Email links often contain a complete URL placeholder rather than a literal URL.
+                isAllowedUri: (url: string, context: { defaultValidate: (value: string) => boolean }) => isTemplateUrl(url) || context.defaultValidate(url),
+            } : {}),
         }),
         TextAlign.configure({
             types: ['heading', 'paragraph'],
@@ -403,10 +419,10 @@ const editor = useEditor({
     ],
     editorProps: {
         attributes: {
-            class: 'blog-content prose prose-neutral dark:prose-invert max-w-none min-h-[520px] rounded-b-md bg-background px-8 py-8 text-base leading-7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+            class: `blog-content prose prose-neutral dark:prose-invert max-w-none ${props.emailMode ? 'min-h-[288px] px-4 py-4' : 'min-h-[520px] px-8 py-8'} rounded-b-md bg-background text-base leading-7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset`,
             role: 'textbox',
             'aria-multiline': 'true',
-            'aria-label': 'Blog post content editor',
+            'aria-label': props.emailMode ? 'Email HTML body editor' : 'Blog post content editor',
         },
 
         handleClickOn(view, pos, node) {
@@ -434,7 +450,10 @@ const editor = useEditor({
             return false;
         },
     },
-    onCreate: ({ editor }) => syncAiTarget(editor),
+    onCreate: ({ editor }) => {
+        syncAiTarget(editor);
+        if (props.emailMode && !canRepresentEmailVariables(editor, props.modelValue)) codeView.value = true;
+    },
     onTransaction: ({ editor }) => syncAiTarget(editor),
     onUpdate: ({ editor }) => {
         const html = editor.getHTML();
@@ -466,8 +485,9 @@ watch(
 return;
 }
 
-        if (editor.value.getHTML() !== value) {
-            editor.value.commands.setContent(value || '', false);
+        if (editor.value.getHTML() !== value && !(props.emailMode && codeView.value)) {
+            editor.value.commands.setContent(value || '', { emitUpdate: false });
+            if (props.emailMode && !canRepresentEmailVariables(editor.value, value || '')) codeView.value = true;
         }
 
         htmlCode.value = value || '';
@@ -490,13 +510,14 @@ return;
 }
 
     if (!codeView.value) {
-        htmlCode.value = editor.value.getHTML();
+        htmlCode.value = props.emailMode ? props.modelValue : editor.value.getHTML();
         codeView.value = true;
 
         return;
     }
 
-    editor.value.commands.setContent(htmlCode.value || '', false);
+    editor.value.commands.setContent(htmlCode.value || '', { emitUpdate: false });
+    if (props.emailMode && !canRepresentEmailVariables(editor.value, htmlCode.value)) return;
     emit('update:modelValue', htmlCode.value || '');
     codeView.value = false;
 }
@@ -506,13 +527,36 @@ function updateCode(value: string) {
     emit('update:modelValue', value);
 }
 
+function insertTemplateVariable(variable: string) {
+    if (!props.emailMode || !/^[a-zA-Z0-9_.-]+$/.test(variable)) return;
+    const token = `{{ ${variable} }}`;
+    if (codeView.value) {
+        const element = sourceTextarea.value;
+        const start = element?.selectionStart ?? htmlCode.value.length;
+        const end = element?.selectionEnd ?? start;
+        updateCode(htmlCode.value.slice(0, start) + token + htmlCode.value.slice(end));
+        requestAnimationFrame(() => {
+            element?.focus();
+            element?.setSelectionRange(start + token.length, start + token.length);
+        });
+        return;
+    }
+    // Insert a text node, not HTML, at the retained ProseMirror selection.
+    const ed = editor.value;
+    if (!ed) return;
+    ed.view.dispatch(ed.state.tr.insertText(token));
+    ed.commands.focus();
+}
+
+defineExpose({ insertTemplateVariable });
+
 function setLink() {
     if (!editor.value) {
 return;
 }
 
     const previousUrl = editor.value.getAttributes('link').href;
-    const url = window.prompt('Enter URL', previousUrl || 'https://');
+    const url = window.prompt(props.emailMode ? 'Enter URL or a URL variable, e.g. {{ account_url }}' : 'Enter URL', previousUrl || 'https://');
 
     if (url === null) {
 return;
@@ -849,9 +893,9 @@ function insertEditedLibraryImage(
     <div class="overflow-hidden rounded-md border bg-background">
         <div v-if="editor" class="space-y-3 border-b bg-muted/30 p-3">
             <p id="editor-toolbar-help" class="sr-only">
-                Use the formatting toolbar or standard keyboard shortcuts to edit the article content.
+                Use the formatting toolbar or standard keyboard shortcuts to edit the content.
             </p>
-            <div class="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Text formatting toolbar" aria-describedby="editor-toolbar-help">
+            <div v-if="!emailMode || !codeView" class="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Text formatting toolbar" aria-describedby="editor-toolbar-help">
                 <div class="flex flex-wrap gap-1.5 rounded-md border bg-background p-1">
                     <Button type="button" size="icon" variant="ghost" title="Bold" :aria-pressed="editor.isActive('bold')" @click="editor.chain().focus().toggleBold().run()" aria-label="Bold">
                         <Bold class="h-4 w-4" />
@@ -901,17 +945,17 @@ function insertEditedLibraryImage(
                         <Quote class="h-4 w-4" />
                     </Button>
 
-                    <Button type="button" size="icon" variant="ghost" title="Code Block" :aria-pressed="editor.isActive('codeBlock')" @click="editor.chain().focus().toggleCodeBlock().run()" aria-label="Code Block">
+                    <Button type="button" size="icon" variant="ghost" v-if="!emailMode" title="Code Block" :aria-pressed="editor.isActive('codeBlock')" @click="editor.chain().focus().toggleCodeBlock().run()" aria-label="Code Block">
                         <Code class="h-4 w-4" />
                     </Button>
                 </div>
 
                 <div class="flex flex-wrap gap-1.5 rounded-md border bg-background p-1">
-                    <Button type="button" size="icon" variant="ghost" title="Highlight" :aria-pressed="editor.isActive('highlight')" @click="editor.chain().focus().toggleHighlight().run()" aria-label="Highlight">
+                    <Button type="button" size="icon" variant="ghost" v-if="!emailMode" title="Highlight" :aria-pressed="editor.isActive('highlight')" @click="editor.chain().focus().toggleHighlight().run()" aria-label="Highlight">
                         <Highlighter class="h-4 w-4" />
                     </Button>
 
-                    <BlogArticleImageDialog v-if="!cms"
+                    <BlogArticleImageDialog v-if="!cms && !emailMode"
                         @uploaded="insertEditedArticleImage"
                     />
 
@@ -919,7 +963,7 @@ function insertEditedLibraryImage(
                         type="button"
                         size="icon"
                         variant="ghost"
-                        v-if="!cms" title="Insert From Library"
+                        v-if="!cms && !emailMode" title="Insert From Library"
                         @click="openImageLibrary"
                      aria-label="Insert From Library">
                         <Images class="h-4 w-4" />
@@ -929,7 +973,7 @@ function insertEditedLibraryImage(
                         type="button"
                         size="sm"
                         variant="outline"
-                        v-if="!cms" title="Insert Smart Asset Card"
+                        v-if="!cms && !emailMode" title="Insert Smart Asset Card"
                         aria-label="Insert Smart Asset Card"
                         @click="assetCardDialogOpen = true"
                     >
@@ -937,7 +981,7 @@ function insertEditedLibraryImage(
                         Asset Card
                     </Button>
 
-                    <Button v-if="cms" type="button" size="sm" variant="outline" @click="cmsImageOpen=!cmsImageOpen"><Images class="mr-2 h-4 w-4"/> Insert image</Button>
+                    <Button v-if="cms && !emailMode" type="button" size="sm" variant="outline" @click="cmsImageOpen=!cmsImageOpen"><Images class="mr-2 h-4 w-4"/> Insert image</Button>
                     <Button type="button" size="icon" variant="ghost" title="Add Link" @click="setLink" aria-label="Add Link">
                         <LinkIcon class="h-4 w-4" />
                     </Button>
@@ -970,19 +1014,24 @@ function insertEditedLibraryImage(
                         <Redo2 class="h-4 w-4" />
                     </Button>
 
-                    <Button type="button" size="sm" variant="ghost" v-if="!cms" title="HTML View" @click="toggleCodeView" aria-label="HTML View">
+                    <Button type="button" size="sm" variant="ghost" v-if="!cms && !emailMode" title="HTML View" @click="toggleCodeView" aria-label="HTML View">
                         {{ codeView ? 'WYSIWYG' : 'HTML' }}
                     </Button>
                 </div>
             </div>
 
-            <div v-if="cms && cmsImageOpen" class="space-y-2 rounded border p-3">
+            <div v-if="emailMode" class="flex flex-wrap items-center gap-2">
+                <Button type="button" size="sm" variant="outline" @click="toggleCodeView">{{ codeView ? 'Visual editor' : 'HTML source' }}</Button>
+                <span class="text-xs text-muted-foreground">{{ codeView ? 'Edit the original HTML directly.' : 'Visual edits may normalize HTML or remove unsupported custom markup. Use HTML source for advanced layouts.' }}</span>
+            </div>
+            <p v-if="emailMode && codeView && emailSourceWarning" role="alert" class="text-sm text-destructive">{{ emailSourceWarning }}</p>
+            <div v-if="cms && !emailMode && cmsImageOpen" class="space-y-2 rounded border p-3">
                 <CmsImageField v-model="cmsImage" block-type="image" :can-use-asset-library="Boolean(canUseAssetLibrary)" />
                 <label class="block text-sm">Alternative text<input v-model="cmsAlt" maxlength="500" class="w-full rounded border bg-background p-2"/></label>
                 <Button type="button" :disabled="!cmsImage" @click="insertCmsImage">Insert selected image</Button>
             </div>
             <div
-                v-if="selectedImage && !codeView && !cms"
+                v-if="selectedImage && !codeView && !cms && !emailMode"
                 class="rounded-md border bg-background p-3 shadow-sm"
             >
                 <div class="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1052,43 +1101,45 @@ function insertEditedLibraryImage(
             <span v-else-if="!aiTarget" class="text-xs text-muted-foreground">Select a continuous passage with the same formatting to use AI.</span>
             <p v-if="aiError" role="alert" class="text-sm text-destructive">{{ aiError }}</p>
         </div>
-        <label v-if="codeView" for="blog-html-source" class="sr-only">Blog post HTML source</label>
+        <label v-if="codeView" :for="emailMode ? 'email-html-source' : 'blog-html-source'" class="sr-only">{{ emailMode ? 'Email HTML source' : 'Blog post HTML source' }}</label>
 
         <textarea
             v-if="codeView"
-            id="blog-html-source"
-            aria-label="Blog post HTML source"
+            ref="sourceTextarea"
+            :id="emailMode ? 'email-html-source' : 'blog-html-source'"
+            :aria-label="emailMode ? 'Email HTML source' : 'Blog post HTML source'"
             :value="htmlCode"
-            class="min-h-[520px] w-full border-0 bg-background px-6 py-6 font-mono text-sm focus:outline-none"
+            :class="emailMode ? 'min-h-[288px]' : 'min-h-[520px]'"
+            class="w-full border-0 bg-background px-6 py-6 font-mono text-sm focus:outline-none"
             @input="updateCode(($event.target as HTMLTextAreaElement).value)"
         />
 
-        <EditorContent v-else :editor="editor" />
+        <EditorContent v-else :editor="editor" :class="emailMode ? 'email-editor-content' : undefined" />
 
-        <div class="flex flex-wrap justify-between gap-3 border-t bg-muted/20 px-4 py-2 text-xs text-muted-foreground" role="status" aria-live="polite">
+        <div v-if="!emailMode || !codeView" class="flex flex-wrap justify-between gap-3 border-t bg-muted/20 px-4 py-2 text-xs text-muted-foreground" role="status" aria-live="polite">
             <span>{{ wordCount }} words</span>
             <span>{{ characterCount }} characters</span>
-            <span>{{ readingTime }} min read</span>
+            <span v-if="!emailMode">{{ readingTime }} min read</span>
         </div>
 
-        <ImagePickerDialog v-if="!cms"
+        <ImagePickerDialog v-if="!cms && !emailMode"
             :open="libraryOpen"
             @close="closeImageLibrary"
             @select="selectLibraryImage"
         />
 
-        <BlogLibraryImageEditorDialog v-if="!cms"
+        <BlogLibraryImageEditorDialog v-if="!cms && !emailMode"
             v-model:open="libraryEditorOpen"
             :image="selectedLibraryImage"
             @uploaded="insertEditedLibraryImage"
         />
 
-        <SmartAssetCardDialog v-if="!cms"
+        <SmartAssetCardDialog v-if="!cms && !emailMode"
             v-model:open="assetCardDialogOpen"
             @insert="insertSmartAssetCard"
         />
 
-        <BlogMediaPropertiesDialog v-if="!cms"
+        <BlogMediaPropertiesDialog v-if="!cms && !emailMode"
             v-model:open="mediaPropertiesOpen"
             :image-src="selectedImageSrc"
             :initial="mediaPropertiesInitial"
@@ -1097,3 +1148,14 @@ function insertEditedLibraryImage(
         />
     </div>
 </template>
+
+<style scoped>
+/* Email editing must visibly distinguish headings and lists despite CSS resets. */
+.email-editor-content :deep(.tiptap p) { margin: 0.5em 0; }
+.email-editor-content :deep(.tiptap h1) { font-size: 1.75em; font-weight: 700; margin: 0.6em 0; }
+.email-editor-content :deep(.tiptap h2) { font-size: 1.4em; font-weight: 700; margin: 0.6em 0; }
+.email-editor-content :deep(.tiptap h3) { font-size: 1.15em; font-weight: 700; margin: 0.6em 0; }
+.email-editor-content :deep(.tiptap ul) { list-style: disc; padding-inline-start: 1.5em; }
+.email-editor-content :deep(.tiptap ol) { list-style: decimal; padding-inline-start: 1.5em; }
+.email-editor-content :deep(.tiptap a) { text-decoration: underline; }
+</style>

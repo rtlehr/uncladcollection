@@ -82,3 +82,57 @@ it('can send a test email from an editable template', function () {
         'status' => 'sent',
     ]);
 });
+
+it('previews unsaved email content using sample data without sending or saving', function () {
+    Mail::fake();
+    $template = EmailTemplate::query()->where('key', 'account.welcome')->firstOrFail();
+    $response = $this->actingAs(communicationsAdmin())->postJson("/admin/communications/email-templates/{$template->id}/preview", [
+        'subject' => 'Draft for {{ customer_name }}',
+        'preview_text' => 'Sample preview',
+        'body_html' => '<p>Draft content for {{ customer_name }}</p>',
+        'body_text' => 'Draft text for {{ customer_name }}',
+    ])->assertOk()->assertJsonPath('subject', 'Draft for Sample Member')->assertJsonPath('previewText', 'Sample preview');
+    expect($response->json('html'))->toContain('Draft content for Sample Member')->toContain('Content-Security-Policy');
+    expect($response->json('text'))->toContain('Draft text for Sample Member');
+    expect($template->fresh()->subject)->toBe($template->subject)->and($template->revisions()->count())->toBe(0);
+    Mail::assertNothingSent();
+});
+
+it('isolates active content and remote resources in the browser preview', function () {
+    $template = EmailTemplate::query()->where('key', 'account.welcome')->firstOrFail();
+    $response = $this->actingAs(communicationsAdmin())->postJson("/admin/communications/email-templates/{$template->id}/preview", [
+        'subject' => 'Draft',
+        'body_html' => '<p onclick="alert(1)">Visible</p><script>alert(1)</script><img src="https://remote.example/image.png"><a href="https://remote.example">Link</a><meta http-equiv="refresh" content="0;url=https://remote.example">',
+    ])->assertOk();
+    expect($response->json('html'))->toContain('Visible')->toContain('Link')->not->toContain('onclick=')->not->toContain('<script')->not->toContain('remote.example');
+});
+
+it('reports missing and unknown variables in a preview and refuses invalid draft delivery', function () {
+    Mail::fake();
+    $template = EmailTemplate::query()->where('key', 'account.verify_email')->firstOrFail();
+    $draft = ['subject' => 'Draft', 'body_html' => '<p>{{ misspelled_name }}</p>'];
+    $base = "/admin/communications/email-templates/{$template->id}";
+    $this->actingAs(communicationsAdmin())->postJson($base.'/preview', $draft)->assertOk()
+        ->assertJsonPath('problems.missing.0', 'verification_url')->assertJsonPath('problems.unknown.0', 'misspelled_name');
+    $this->postJson($base.'/test', ['email' => 'owner@example.com', 'draft' => $draft])->assertUnprocessable()->assertJsonValidationErrors('email');
+    Mail::assertNothingSent();
+});
+
+it('sends current draft content without persisting changes', function () {
+    Mail::fake();
+    $template = EmailTemplate::query()->where('key', 'account.welcome')->firstOrFail();
+    $this->actingAs(communicationsAdmin())->post("/admin/communications/email-templates/{$template->id}/test", [
+        'email' => 'owner@example.com',
+        'draft' => ['subject' => 'Draft for {{ customer_name }}', 'body_html' => '<p>Unsaved draft</p>'],
+    ])->assertRedirect();
+    Mail::assertSent(App\Mail\RenderedTemplateMail::class, fn ($mail) => $mail->rendered->subject === 'Draft for Sample Member' && $mail->rendered->html === '<p>Unsaved draft</p>');
+    expect($template->fresh()->subject)->toBe($template->subject)->and($template->revisions()->count())->toBe(0);
+});
+
+it('rejects unknown variables when saving an email template', function () {
+    $template = EmailTemplate::query()->where('key', 'account.welcome')->firstOrFail();
+    $this->actingAs(communicationsAdmin())->putJson("/admin/communications/email-templates/{$template->id}", [
+        'subject' => 'Draft {{ unknown_variable }}', 'body_html' => '<p>Draft</p>', 'is_active' => true,
+    ])->assertUnprocessable()->assertJsonValidationErrors('body_html');
+    expect($template->fresh()->subject)->toBe($template->subject);
+});

@@ -15,6 +15,7 @@ type Log = {
     status: string;
     failure_message: string | null;
     retry_count: number;
+    context?: { actual_recipient?: string | null; intended_recipients?: Record<string, string[]> };
     created_at: string;
     sent_at: string | null;
     failed_at: string | null;
@@ -67,7 +68,7 @@ const retry = (log: Log) => {
             <CardContent class="grid gap-3 pt-6 md:grid-cols-4">
                 <Input v-model="filterForm.search" placeholder="Recipient, subject, or template" @keyup.enter="applyFilters" />
                 <select v-model="filterForm.status" class="h-10 rounded-md border bg-background px-3 text-sm">
-                    <option value="">All statuses</option><option value="sent">Sent</option><option value="failed">Failed</option><option value="queued">Queued</option><option value="pending">Pending</option>
+                    <option value="">All statuses</option><option value="sent">Sent</option><option value="failed">Failed</option><option value="queued">Queued</option><option value="pending">Pending</option><option value="redirected">Redirect attempted</option><option value="suppressed">Suppressed</option>
                 </select>
                 <select v-model="filterForm.template" class="h-10 rounded-md border bg-background px-3 text-sm">
                     <option value="">All templates</option><option v-for="key in templateOptions" :key="key" :value="key">{{ key }}</option>
@@ -86,6 +87,7 @@ const retry = (log: Log) => {
                         </div>
                         <p class="font-medium">{{ log.subject }}</p>
                         <p class="text-sm text-muted-foreground">{{ log.recipient_email }} · {{ new Date(log.created_at).toLocaleString() }}</p>
+                        <div v-if="log.template_key === 'system.email_safety'" class="text-sm text-muted-foreground"><p v-for="(addresses, kind) in log.context?.intended_recipients" :key="kind">{{ kind }}: {{ addresses.join(', ') || 'None' }}</p><p>Delivery target: {{ log.context?.actual_recipient ?? 'No delivery' }}</p></div>
                         <p v-if="log.failure_message" class="max-w-4xl text-sm text-destructive">{{ log.failure_message }}</p>
                     </div>
                     <Button v-if="log.status === 'failed'" size="sm" variant="outline" class="gap-2" @click="retry(log)">

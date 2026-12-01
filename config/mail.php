@@ -16,6 +16,10 @@ return [
 
     'default' => env('MAIL_MAILER', 'log'),
 
+    // Optional installation-level lock; takes precedence over database settings.
+    'safety_mode' => env('MAIL_SAFETY_MODE'),
+    'safety_recipient' => env('MAIL_SAFETY_RECIPIENT'),
+
     /*
     |--------------------------------------------------------------------------
     | Mailer Configurations

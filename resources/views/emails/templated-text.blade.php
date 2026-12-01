@@ -1,7 +1,7 @@
 {{ $template->text }}
 
 --
-{{ marketplace_site_name() }}
+{{ app(\App\Services\Communications\EmailBranding::class)->values()['footer'] }}
 
 @if (! empty($unsubscribeUrl))
 Unsubscribe from this optional email category: {{ $unsubscribeUrl }}

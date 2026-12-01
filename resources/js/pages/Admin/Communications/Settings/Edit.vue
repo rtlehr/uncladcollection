@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import PageHeader from '@/Components/Shared/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,11 +14,17 @@ const props = defineProps<{
         reply_to_name: string | null;
         reply_to_email: string | null;
         default_test_recipient: string | null;
+        delivery_mode: string;
+        redirect_recipient: string | null;
     };
+    policy: { mode: string; recipient: string | null; locked: boolean };
+    mailer: string;
     fallbacks: { sender_name: string | null; sender_email: string | null };
 }>();
 
 const form = useForm({
+    delivery_mode: props.settings.delivery_mode ?? 'normal',
+    redirect_recipient: props.settings.redirect_recipient ?? '',
     sender_name: props.settings.sender_name ?? '',
     sender_email: props.settings.sender_email ?? '',
     reply_to_name: props.settings.reply_to_name ?? '',
@@ -25,6 +32,18 @@ const form = useForm({
     default_test_recipient: props.settings.default_test_recipient ?? '',
 });
 
+// Display the effective environment policy without overwriting saved database settings.
+const displayedMode = computed({
+    get: () => props.policy.locked ? props.policy.mode : form.delivery_mode,
+    set: (value: string) => { if (!props.policy.locked) form.delivery_mode = value; },
+});
+const displayedRecipient = computed({
+    get: () => props.policy.locked ? (props.policy.recipient ?? '') : form.redirect_recipient,
+    set: (value: string) => { if (!props.policy.locked) form.redirect_recipient = value; },
+});
+
+const smtp = useForm<{ smtp?: string }>({});
+const testSmtp = () => smtp.post('/admin/communications/settings/test-smtp', { preserveScroll: true });
 const submit = () => form.put('/admin/communications/settings', { preserveScroll: true });
 </script>
 
@@ -54,7 +73,22 @@ const submit = () => form.put('/admin/communications/settings', { preserveScroll
                     <div class="space-y-2 md:col-span-2"><Label for="default_test_recipient">Default test recipient</Label><Input id="default_test_recipient" v-model="form.default_test_recipient" type="email" /><p class="text-sm text-destructive">{{ form.errors.default_test_recipient }}</p></div>
                 </CardContent>
             </Card>
+            <Card>
+                <CardHeader><CardTitle>Email delivery safety</CardTitle><CardDescription>Applies to outgoing Laravel email, including queued messages and test emails. Redirected messages can contain real customer information and account links. Use a trusted test inbox.</CardDescription></CardHeader>
+                <CardContent class="space-y-4">
+                    <div v-if="props.policy.mode !== 'normal' || props.policy.locked" class="rounded-md border p-3 font-medium" role="status">Effective mode: {{ props.policy.mode }} {{ props.policy.recipient ?? '' }} <span v-if="props.policy.locked">(locked by environment)</span></div>
+                    <Label for="delivery_mode">Delivery mode</Label>
+                    <select id="delivery_mode" v-model="displayedMode" class="block w-full rounded-md border bg-background p-2" :disabled="props.policy.locked">
+                        <option value="normal">Normal delivery</option><option value="redirect">Redirect all emails</option><option value="log">Log only (routing metadata)</option><option value="disabled">Disabled</option>
+                    </select>
+                    <p v-if="props.policy.locked" class="text-sm text-muted-foreground">Showing the effective environment settings. Saved delivery settings are unchanged and will apply when the environment lock is removed.</p>
+                    <p class="text-sm text-destructive">{{ form.errors.delivery_mode }}</p>
+                    <div v-if="displayedMode === 'redirect'" class="space-y-2"><Label for="redirect_recipient">Redirect recipient</Label><Input id="redirect_recipient" v-model="displayedRecipient" type="email" :disabled="props.policy.locked" /><p class="text-sm text-destructive">{{ form.errors.redirect_recipient }}</p></div>
+                    <p class="text-sm text-muted-foreground">Log only and disabled suppress delivery. Routing audit records are available in Delivery activity. Environment locks take precedence over saved settings.</p>
+                </CardContent>
+            </Card>
             <Button type="submit" :disabled="form.processing">Save communication settings</Button>
         </form>
+        <Card class="max-w-4xl"><CardHeader><CardTitle>SMTP diagnostics</CardTitle><CardDescription>Current mailer: {{ props.mailer }}. Tests the configured SMTP connection without sending email. Credentials remain in the environment.</CardDescription></CardHeader><CardContent><Button type="button" variant="outline" :disabled="smtp.processing || props.mailer !== 'smtp'" @click="testSmtp">Test SMTP connection</Button><p class="text-sm text-destructive">{{ smtp.errors.smtp }}</p></CardContent></Card>
     </div>
 </template>

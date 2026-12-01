@@ -127,6 +127,20 @@ class SiteSettingController extends Controller
                         throw ValidationException::withMessages(["settings.{$index}.setting_value" => 'Use a six-digit hexadecimal color, such as #123456.']);
                     }
                 }
+                if ($setting->group_name === 'email') {
+                    $emailRules = match ($setting->setting_key) {
+                        'show_logo' => ['required', 'in:true,false,1,0'],
+                        'header_color', 'header_text_color', 'background_color' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/D'],
+                        'footer_text' => ['nullable', 'string', 'max:1000'],
+                        default => [],
+                    };
+                    if ($emailRules) {
+                        $validator = \Illuminate\Support\Facades\Validator::make(['value' => $value], ['value' => $emailRules]);
+                        if ($validator->fails()) {
+                            throw ValidationException::withMessages(["settings.{$index}.setting_value" => $validator->errors()->first('value')]);
+                        }
+                    }
+                }
                 $setting->update(['setting_value' => $value]);
             }
 

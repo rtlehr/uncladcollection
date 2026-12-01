@@ -59,6 +59,7 @@ class EmailTemplateController extends Controller
     {
         return Inertia::render('Admin/Communications/EmailTemplates/Edit', [
             'template' => $emailTemplate->load(['updatedBy:id,name', 'revisions.createdBy:id,name']),
+            'defaultTestRecipient' => CommunicationSetting::current()->default_test_recipient,
         ]);
     }
 
@@ -93,11 +94,35 @@ class EmailTemplateController extends Controller
         return back()->with('success', 'System default restored.');
     }
 
+    public function preview(Request $request, EmailTemplate $emailTemplate, EmailTemplateRenderer $renderer): \Illuminate\Http\JsonResponse
+    {
+        $draft = $request->validate([
+            'subject' => ['nullable', 'string', 'max:255'],
+            'preview_text' => ['nullable', 'string', 'max:255'],
+            'body_html' => ['nullable', 'string', 'max:100000'],
+            'body_text' => ['nullable', 'string', 'max:100000'],
+        ]);
+        $rendered = $renderer->renderDraft($emailTemplate->key, $draft, $this->sampleData($emailTemplate));
+        $logo = app(\App\Services\Communications\EmailBranding::class)->inlineLogo();
+        $html = view('emails.templated', [
+            'template' => $rendered,
+            'previewLogoSource' => $logo ? 'data:'.$logo['mime'].';base64,'.base64_encode($logo['bytes']) : null,
+            'isEditorPreview' => true,
+        ])->render();
+
+        return response()->json([
+            'subject' => $rendered->subject,
+            'previewText' => $rendered->previewText,
+            'html' => app(\App\Services\Communications\EmailPreviewDocument::class)->isolate($html),
+            'text' => view('emails.templated-text', ['template' => $rendered])->render(),
+            'problems' => $renderer->variableProblems($emailTemplate, $draft),
+        ])->header('Cache-Control', 'no-store');
+    }
+
     public function sendTest(SendTestEmailTemplateRequest $request, EmailTemplate $emailTemplate, EmailTemplateRenderer $renderer): RedirectResponse
     {
-        $data = collect($emailTemplate->variables ?? [])->mapWithKeys(
-            fn (string $variable): array => [$variable => $this->sampleValue($variable)]
-        )->all();
+        $data = $this->sampleData($emailTemplate);
+        $draft = $request->validated('draft');
 
         $log = EmailDeliveryLog::query()->create([
             'email_template_id' => $emailTemplate->id,
@@ -106,16 +131,23 @@ class EmailTemplateController extends Controller
             'recipient_email' => $request->validated('email'),
             'subject' => $emailTemplate->subject,
             'status' => 'pending',
-            'context' => ['test' => true],
+            'context' => ['test' => true, 'draft' => $draft !== null],
         ]);
 
         try {
-            $rendered = $renderer->render($emailTemplate->key, $data);
+            $rendered = $draft !== null
+                ? $renderer->renderDraft($emailTemplate->key, $draft, $data)
+                : $renderer->render($emailTemplate->key, $data);
+            $policy = app(\App\Services\Communications\EmailDeliverySafety::class)->policy();
             Mail::to($request->validated('email'))->send(new RenderedTemplateMail($rendered));
+            if ($policy['mode'] !== 'normal') {
+                $log->update(['subject' => $rendered->subject, 'status' => $policy['mode'] === 'redirect' ? 'redirected' : 'suppressed', 'context' => [...($log->context ?? []), 'actual_recipient' => $policy['recipient']]]);
+                return back()->with('success', $policy['mode'] === 'redirect' ? 'Email routed to the configured test recipient.' : 'Email suppressed by safety mode.');
+            }
             $log->update(['subject' => $rendered->subject, 'status' => 'sent', 'sent_at' => now()]);
         } catch (Throwable $exception) {
-            $log->update(['status' => 'failed', 'failure_message' => $exception->getMessage(), 'failed_at' => now()]);
-            report($exception);
+            $log->update(['status' => 'failed', 'failure_message' => 'Mail transport failed. Check configuration.', 'failed_at' => now()]);
+
 
             return back()->withErrors(['email' => 'The test email could not be sent. Check the mail configuration and delivery log.']);
         }
@@ -138,6 +170,12 @@ class EmailTemplateController extends Controller
         ]);
     }
 
+    private function sampleData(EmailTemplate $template): array
+    {
+        return collect(array_unique(array_merge($template->variables ?? [], $template->required_variables ?? [])))
+            ->mapWithKeys(fn (string $variable): array => [$variable => $this->sampleValue($variable)])->all();
+    }
+
     private function sampleValue(string $variable): string
     {
         return match ($variable) {
@@ -146,15 +184,22 @@ class EmailTemplateController extends Controller
             'verification_url' => url('/email/verify/sample'),
             'expiration_minutes' => '60',
             'account_url' => url('/account'),
-            'order_number' => 'UC-10001',
+            'order_number' => 'ORDER-10001',
             'order_total' => '$49.00',
             'order_url' => url('/account/purchases'),
             'asset_title' => 'Sample Collection Asset',
             'license_name' => 'Commercial Use',
             'license_url' => url('/account/licenses'),
-            'ticket_number' => 'UC-SUPPORT-1001',
+            'ticket_number' => 'SUPPORT-1001',
             'reply_excerpt' => 'This is sample content from the support team.',
             'ticket_url' => url('/account/tickets'),
+            'reset_url' => url('/reset-password/sample'),
+            'order_status' => 'Confirmed',
+            'fulfillment_status' => 'Shipped',
+            'tracking_number' => 'SAMPLE12345',
+            'license_status' => 'Active',
+            'order_message' => 'Your order has been updated.',
+            'license_message' => 'Your license has been updated.',
             default => 'Sample '.str($variable)->replace('_', ' ')->title(),
         };
     }

@@ -18,8 +18,8 @@ class UpdateEmailTemplateRequest extends FormRequest
         return [
             'subject' => ['required', 'string', 'max:255'],
             'preview_text' => ['nullable', 'string', 'max:255'],
-            'body_html' => ['required', 'string'],
-            'body_text' => ['nullable', 'string'],
+            'body_html' => ['required', 'string', 'max:100000'],
+            'body_text' => ['nullable', 'string', 'max:100000'],
             'is_active' => ['required', 'boolean'],
         ];
     }
@@ -27,18 +27,16 @@ class UpdateEmailTemplateRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
             $template = $this->route('emailTemplate');
-            $required = $template?->required_variables ?? [];
-            $renderer = app(EmailTemplateRenderer::class);
-            $combined = collect(['subject', 'preview_text', 'body_html', 'body_text'])
-                ->map(fn (string $field): string => (string) $this->input($field, ''))
-                ->implode("\n");
-            $present = $renderer->variablesIn($combined);
-
-            foreach ($required as $variable) {
-                if (! in_array($variable, $present, true)) {
-                    $validator->errors()->add('body_html', "The required variable {{ {$variable} }} must remain in this template.");
-                }
+            $problems = app(EmailTemplateRenderer::class)->variableProblems($template, $this->all());
+            foreach ($problems['missing'] as $variable) {
+                $validator->errors()->add('body_html', "The required variable {{ {$variable} }} must remain in this template.");
+            }
+            foreach ($problems['unknown'] as $variable) {
+                $validator->errors()->add('body_html', "Unknown template variable {{ {$variable} }}.");
             }
         }];
     }

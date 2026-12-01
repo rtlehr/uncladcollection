@@ -13,6 +13,8 @@ class CommunicationSetting extends Model
         'reply_to_name',
         'reply_to_email',
         'default_test_recipient',
+        'delivery_mode',
+        'redirect_recipient',
         'updated_by_user_id',
     ];
 

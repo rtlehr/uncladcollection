@@ -27,7 +27,12 @@ class UpdateEmailDeliveryLog
         }
 
         if ($event instanceof NotificationSent) {
-            $messageId = method_exists($event->response, 'getMessageId')
+            $policy = app(\App\Services\Communications\EmailDeliverySafety::class)->policy();
+            if ($policy['mode'] !== 'normal') {
+                $log->forceFill(['status' => $policy['mode'] === 'redirect' ? 'redirected' : 'suppressed', 'context' => [...($log->context ?? []), 'actual_recipient' => $policy['recipient']]])->save();
+                return;
+            }
+            $messageId = is_object($event->response) && method_exists($event->response, 'getMessageId')
                 ? $event->response->getMessageId()
                 : null;
 
@@ -44,8 +49,7 @@ class UpdateEmailDeliveryLog
 
         $log->forceFill([
             'status' => 'failed',
-            'failure_message' => $event->data['exception']?->getMessage()
-                ?? 'The mail notification failed.',
+            'failure_message' => 'The mail notification failed. Check mail configuration.',
             'failed_at' => now(),
         ])->save();
     }

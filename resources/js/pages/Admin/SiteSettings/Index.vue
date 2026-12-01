@@ -111,7 +111,7 @@ const groupDefinitions: Record<string, SettingsGroupDefinition> = {
     email: {
         title: 'Email',
         description:
-            'Control the sender identity and default wording used for automated site and commerce emails.',
+            'Customize the shared transactional email layout. Set the email logo under Branding and sender details under Communication Settings.',
     },
 
     legal: {
