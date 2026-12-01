@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ImageAiAssist from '@/components/ai/ImageAiAssist.vue';
 import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, ref } from 'vue';
@@ -416,12 +417,13 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
             <div class="grid gap-6 xl:grid-cols-2">
                 <FormSection title="Asset Details" description="Customer-facing information and classification.">
                     <div :key="formRevision" class="grid gap-4 md:grid-cols-2">
-                        <FormField label="Title" for-id="title" :error="form.errors.title"><Input id="title" v-model="form.title" /></FormField>
+                        <FormField v-model:ai-text="form.title" ai-field="Marketplace asset or product title" :ai-max-length="255" ai-single-line :ai-disabled="form.processing" label="Title" for-id="title" :error="form.errors.title"><Input id="title" v-model="form.title" /></FormField>
                         <FormField label="Creator" for-id="photographer"><Input id="photographer" v-model="form.photographer" /></FormField>
-                        <FormField class="md:col-span-2" label="Description" for-id="description"><textarea id="description" v-model="form.description" rows="5" class="w-full rounded-md border bg-background px-3 py-2 text-sm"></textarea></FormField>
-                        <FormField class="md:col-span-2" label="Alternative Text" for-id="alt_text" :error="form.errors.alt_text"><textarea id="alt_text" v-model="form.alt_text" rows="3" class="w-full rounded-md border bg-background px-3 py-2 text-sm"></textarea></FormField>
-                        <FormField label="SEO Title" for-id="seo_title" :error="form.errors.seo_title"><Input id="seo_title" v-model="form.seo_title" /></FormField>
-                        <FormField label="SEO Description" for-id="seo_description" :error="form.errors.seo_description"><textarea id="seo_description" v-model="form.seo_description" rows="3" class="w-full rounded-md border bg-background px-3 py-2 text-sm"></textarea></FormField>
+                        <FormField v-model:ai-text="form.description" ai-field="Marketplace asset or product description and selling points" :ai-max-length="12000" :ai-disabled="form.processing" class="md:col-span-2" label="Description" for-id="description"><textarea id="description" v-model="form.description" rows="5" class="w-full rounded-md border bg-background px-3 py-2 text-sm"></textarea></FormField>
+                        <FormField v-model:ai-text="form.alt_text" ai-field="Marketplace image alternative text from supplied facts" :ai-max-length="1000" ai-single-line :ai-disabled="form.processing" class="md:col-span-2" label="Alternative Text" for-id="alt_text" :error="form.errors.alt_text"><textarea id="alt_text" v-model="form.alt_text" rows="3" class="w-full rounded-md border bg-background px-3 py-2 text-sm"></textarea></FormField>
+                        <FormField v-model:ai-text="form.seo_title" ai-field="Marketplace SEO title" :ai-max-length="255" ai-single-line :ai-disabled="form.processing" label="SEO Title" for-id="seo_title" :error="form.errors.seo_title"><Input id="seo_title" v-model="form.seo_title" /></FormField>
+                        <FormField v-model:ai-text="form.seo_description" ai-field="Marketplace SEO description" :ai-max-length="1000" :ai-disabled="form.processing" label="SEO Description" for-id="seo_description" :error="form.errors.seo_description"><textarea id="seo_description" v-model="form.seo_description" rows="3" class="w-full rounded-md border bg-background px-3 py-2 text-sm"></textarea></FormField>
+                        <div class="md:col-span-2"><ImageAiAssist image="" context="Marketplace product photography" prompt-only /></div>
                         <FormField class="md:col-span-2" label="Keywords" for-id="keywords" :error="form.errors.tag_names"><CreatableTagInput :key="`keywords-${form.tag_names.join('|')}`" v-model="form.tag_names" :options="imageTags" /></FormField>
                         <FormField class="md:col-span-2" label="Detected Objects" for-id="detected_objects" :error="form.errors.detected_objects"><CreatableTagInput :key="`objects-${form.detected_objects.join('|')}`" v-model="form.detected_objects" :options="[]" /></FormField>
                         <FormField class="md:col-span-2" label="Dominant Colors" for-id="dominant_colors" :error="form.errors.dominant_colors"><CreatableTagInput :key="`colors-${form.dominant_colors.join('|')}`" v-model="form.dominant_colors" :options="[]" /></FormField>

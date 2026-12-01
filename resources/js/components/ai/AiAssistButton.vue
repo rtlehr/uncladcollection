@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { usePage } from '@inertiajs/vue3';
 import { useFieldAssistance } from '@/composables/useFieldAssistance';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
-const props = withDefaults(defineProps<{ modelValue: string; field?: string; disabled?: boolean; maxLength?: number; singleLine?: boolean; contextKey?: string; undo?: boolean; publicContext?: { url: string; revision: number; field_id: string; choices: Record<string,string>; actions: string[]; available: boolean } }>(), { field: 'Text', disabled: false, undo: true });
+const props = withDefaults(defineProps<{ modelValue: string; field?: string; disabled?: boolean; maxLength?: number; singleLine?: boolean; contextKey?: string; undo?: boolean; preserveTemplateVariables?: boolean; allowedActions?: string[]; publicContext?: { url: string; revision: number; field_id: string; choices: Record<string,string>; actions: string[]; available: boolean } }>(), { field: 'Text', disabled: false, undo: true });
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 const adminAvailable = useFieldAssistance();
-const available = computed(() => props.publicContext ? props.publicContext.available : adminAvailable.value);
-const actions = computed(() => props.publicContext?.actions ?? ['generate','rewrite','proofread','shorten','expand','image_prompt']);
+const page = usePage();
+const available = computed(() => {
+    const features = page.props.features as Record<string, boolean> | undefined;
+    return features?.ai_integration === true && features?.ai_content_studio === true && (props.publicContext ? props.publicContext.available : adminAvailable.value);
+});
+const actions = computed(() => props.publicContext?.actions ?? props.allowedActions ?? ['generate','rewrite','proofread','shorten','expand','image_prompt']);
 const actionLabels: Record<string,string> = {generate:'Generate text',rewrite:'Rewrite',proofread:'Proofread',shorten:'Shorten',expand:'Expand',image_prompt:'Generate image prompt'};
 const open = ref(false);
 const busy = ref(false);
@@ -22,6 +27,11 @@ const previous = ref<{ before: string; after: string; context?: string } | null>
 const sourceLimit = computed(() => props.publicContext ? 4000 : 12000);
 const instructionLimit = computed(() => props.publicContext ? 1000 : 2000);
 const limit = computed(() => Math.min(props.maxLength ?? 20000, 20000));
+// Compare placeholder occurrences, ignoring only whitespace inside delimiters.
+function templateVariables(value: string): string[] {
+    return Array.from(value.matchAll(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g), match => match[1]).sort();
+}
+const invalidVariables = computed(() => props.preserveTemplateVariables && JSON.stringify(templateVariables(source.value)) !== JSON.stringify(templateVariables(suggestion.value)));
 const invalidSuggestion = computed(() => suggestion.value.length > limit.value || (props.singleLine && /[\r\n]/.test(suggestion.value)));
 const changed = computed(() => props.modelValue !== source.value || props.contextKey !== sourceContext.value);
 const canUndo = computed(() => props.undo && previous.value !== null && props.modelValue === previous.value.after && props.contextKey === previous.value.context);
@@ -35,6 +45,7 @@ function undoSuggestion() {
     emit('update:modelValue', before);
 }
 let generation = 0;
+watch(available, value => { if (!value) open.value = false; });
 watch(open, value => {
     generation++;
     busy.value = false;
@@ -47,6 +58,7 @@ watch(open, value => {
 });
 watch([action, instructions], () => { suggestion.value = ''; });
 async function generate() {
+    if (!available.value || props.disabled || busy.value || !actions.value.includes(action.value)) return;
     const request = ++generation;
     busy.value = true;
     error.value = '';
@@ -68,7 +80,7 @@ async function generate() {
     }
 }
 function apply() {
-    if (busy.value || !suggestion.value.trim() || invalidSuggestion.value || changed.value || props.disabled || !available.value) return;
+    if (busy.value || !suggestion.value.trim() || invalidSuggestion.value || invalidVariables.value || changed.value || props.disabled || !available.value) return;
     if (props.undo) previous.value = { before: source.value, after: suggestion.value, context: sourceContext.value };
     emit('update:modelValue', suggestion.value);
     open.value = false;
@@ -98,10 +110,11 @@ function apply() {
                 <label v-if="suggestion" class="grid gap-1 text-sm">Proposed text<textarea v-model="suggestion" rows="6" class="rounded-md border bg-background p-2" /></label>
                 <p v-if="suggestion" class="text-xs text-muted-foreground">{{ suggestion.length }} / {{ limit }} characters</p>
                 <p v-if="invalidSuggestion" role="alert" class="text-sm text-destructive">Shorten the suggestion to the field limit{{ singleLine ? ' and remove line breaks' : '' }} before applying.</p>
+                <p v-if="suggestion && invalidVariables" role="alert" class="text-sm text-destructive">Restore the original template variables before applying. Do not add, remove or rename placeholders.</p>
                 <p v-if="changed" role="alert" class="text-sm">The original field changed. Close and reopen assistance before applying.</p>
                 <div class="flex justify-end gap-2">
                     <Button type="button" variant="outline" @click="open = false">Cancel</Button>
-                    <Button type="button" :disabled="busy || !suggestion.trim() || invalidSuggestion || changed || disabled" @click="apply">Apply suggestion</Button>
+                    <Button type="button" :disabled="busy || !suggestion.trim() || invalidSuggestion || invalidVariables || changed || disabled" @click="apply">Apply suggestion</Button>
                 </div>
             </DialogContent>
         </Dialog>

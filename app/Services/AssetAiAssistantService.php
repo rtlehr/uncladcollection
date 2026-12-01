@@ -76,11 +76,12 @@ class AssetAiAssistantService
         }
 
         try {
-            return $primary->analyze($imagePath, $context) + [
+            return app(\App\Services\Ai\AiUsageReporting::class)->tracked('asset_image_analysis', $primary->key(), $primary->model(), false, fn () => $primary->analyze($imagePath, $context)) + [
                 'requested_provider' => $requested,
                 'fallback_used' => false,
             ];
         } catch (Throwable $primaryException) {
+            if ($primaryException instanceof \App\Services\Ai\AiBudgetExceeded) throw $primaryException;
             $fallback = $this->fallbackProviderFor($requested);
 
             if ($fallback === null) {
@@ -88,7 +89,7 @@ class AssetAiAssistantService
             }
 
             try {
-                return $fallback->analyze($imagePath, $context) + [
+                return app(\App\Services\Ai\AiUsageReporting::class)->tracked('asset_image_analysis', $fallback->key(), $fallback->model(), true, fn () => $fallback->analyze($imagePath, $context)) + [
                     'requested_provider' => $requested,
                     'fallback_used' => true,
                     'primary_error' => $primaryException->getMessage(),

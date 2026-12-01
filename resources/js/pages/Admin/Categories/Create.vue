@@ -55,7 +55,7 @@ function cancel() {
                 description="Define the category name, URL slug, content type, and display order."
             >
                 <FormGrid :columns="2">
-                    <FormField
+                    <FormField v-model:ai-text="form.name" ai-field="Category name" :ai-max-length="255" ai-single-line :ai-disabled="form.processing"
                         label="Name"
                         for-id="name"
                         required
@@ -120,7 +120,7 @@ function cancel() {
                 </FormGrid>
 
                 <div class="mt-6">
-                    <FormField
+                    <FormField v-model:ai-text="form.description" ai-field="Category description" :ai-max-length="12000" :ai-disabled="form.processing"
                         label="Description"
                         for-id="description"
                         :error="form.errors.description"

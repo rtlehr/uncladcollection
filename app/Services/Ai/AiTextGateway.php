@@ -18,7 +18,8 @@ class AiTextGateway
      */
     public function generate(string $feature, string $prompt, array $options = []): array
     {
-        if (! app(\App\Services\MarketplaceFeatureService::class)->enabled('ai_content_studio')) {
+        if (! app(\App\Services\MarketplaceFeatureService::class)->enabled('ai_integration')
+            || ! app(\App\Services\MarketplaceFeatureService::class)->enabled('ai_content_studio')) {
             throw new RuntimeException('AI functionality is disabled for this installation.');
         }
         $assignment = AiFeatureAssignment::query()->with(['primaryProvider', 'fallbackProvider'])->where('feature', $feature)->first();
@@ -27,18 +28,19 @@ class AiTextGateway
             if (in_array($feature, [FieldAssistanceService::FEATURE, FieldAssistanceService::CUSTOMER_FEATURE, 'image_field_prompt', 'image_field_vision'], true)) {
                 throw new RuntimeException('Field assistance requires a provider assignment.');
             }
-            return $this->legacyOllama($prompt, $options);
+            return $this->legacyOllama($feature, $prompt, $options);
         }
 
         try {
-            return $this->send($assignment->primaryProvider, $assignment->primary_model, $prompt, $options);
+            return $this->trackedSend($feature, $assignment->primaryProvider, $assignment->primary_model, $prompt, $options);
         } catch (Throwable $primaryException) {
+            if ($primaryException instanceof AiBudgetExceeded) throw $primaryException;
             if (! $assignment->fallback_enabled || ! $assignment->fallbackProvider) {
                 throw $primaryException;
             }
 
             try {
-                return $this->send($assignment->fallbackProvider, $assignment->fallback_model, $prompt, $options);
+                return $this->trackedSend($feature, $assignment->fallbackProvider, $assignment->fallback_model, $prompt, $options, true);
             } catch (Throwable $fallbackException) {
                 throw new RuntimeException(
                     'Primary AI provider failed: '.$primaryException->getMessage().' Fallback provider also failed: '.$fallbackException->getMessage(),
@@ -77,11 +79,20 @@ class AiTextGateway
     {
         $started = microtime(true);
         try {
-            $result = $this->send($provider, $provider->default_model, 'Reply with the word OK only.', ['max_tokens' => 512, 'temperature' => 0.0]);
-            return ['success' => true, 'message' => trim($result['content']) ?: 'Connected', 'model' => $result['model'], 'duration_ms' => (int) round((microtime(true) - $started) * 1000)];
+            if (! app(\App\Services\MarketplaceFeatureService::class)->enabled('ai_integration')) {
+                throw new RuntimeException('AI functionality is disabled for this installation.');
+            }
+            $result = $this->trackedSend('provider_test', $provider, $provider->default_model, 'Reply with the word OK only.', ['max_tokens' => 512, 'temperature' => 0.0]);
+            return ['success' => true, 'message' => 'Connected', 'model' => $result['model'], 'duration_ms' => (int) round((microtime(true) - $started) * 1000)];
         } catch (Throwable $e) {
-            return ['success' => false, 'message' => $e->getMessage(), 'model' => $provider->default_model, 'duration_ms' => (int) round((microtime(true) - $started) * 1000)];
+            return ['success' => false, 'message' => 'Provider connection test failed. Check the URL, credentials and model configuration.', 'model' => $provider->default_model, 'duration_ms' => (int) round((microtime(true) - $started) * 1000)];
         }
+    }
+
+    private function trackedSend(string $feature, AiProvider $provider, ?string $modelOverride, string $prompt, array $options, bool $fallback = false): array
+    {
+        return app(AiUsageReporting::class)->tracked($feature, $provider->slug, (string) ($modelOverride ?: $provider->default_model), $fallback,
+            fn () => $this->send($provider, $modelOverride, $prompt, $options));
     }
 
     /** @param array<string,mixed> $options */
@@ -261,7 +272,7 @@ class AiTextGateway
         throw new RuntimeException("AI provider [{$provider->name}] request failed after retrying: ".($last?->getMessage() ?? 'unknown error'), previous: $last);
     }
 
-    private function legacyOllama(string $prompt, array $options): array
+    private function legacyOllama(string $feature, string $prompt, array $options): array
     {
         $provider = new AiProvider([
             'name' => 'Legacy Ollama', 'slug' => 'ollama', 'driver' => 'ollama',
@@ -273,6 +284,6 @@ class AiTextGateway
             'retry_times' => max(2, (int) config('ai-assets.providers.ollama.retry_times', 1)),
             'is_enabled' => true,
         ]);
-        return $this->sendOllama($provider, $provider->default_model, $prompt, $options);
+        return $this->trackedSend($feature, $provider, $provider->default_model, $prompt, $options);
     }
 }

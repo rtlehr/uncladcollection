@@ -1,0 +1,1 @@
+import{c as e}from"./dist-Bp6QRB53.js";function t(){let t=e();function n(e){let n=t.props.features;return e.startsWith(`ai_`)?n?.ai_integration===!0&&n?.[e]===!0:n?.[e]!==!1}return{enabled:n}}export{t};

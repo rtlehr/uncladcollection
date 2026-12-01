@@ -68,7 +68,7 @@ function addFaq(): void {
             description="Create the title, introduction, and public page content."
         >
             <FormGrid :columns="2">
-                <FormField label="Title" for-id="title" required :error="form.errors.title">
+                <FormField v-model:ai-text="form.title" ai-field="Public page title" :ai-max-length="255" ai-single-line :ai-disabled="form.processing" label="Title" for-id="title" required :error="form.errors.title">
                     <Input id="title" v-model="form.title" />
                 </FormField>
 
@@ -83,13 +83,13 @@ function addFaq(): void {
             </FormGrid>
 
             <div class="mt-6">
-                <FormField label="Eyebrow" for-id="eyebrow">
+                <FormField v-model:ai-text="form.eyebrow" ai-field="Public page eyebrow" :ai-max-length="120" ai-single-line :ai-disabled="form.processing" label="Eyebrow" for-id="eyebrow">
                     <Input id="eyebrow" v-model="form.eyebrow" />
                 </FormField>
             </div>
 
             <div class="mt-6">
-                <FormField label="Introduction" for-id="introduction">
+                <FormField :ai-text="form.page_type === 'legal' ? undefined : form.introduction" @update:ai-text="form.introduction = $event" ai-field="Public page introduction" :ai-max-length="3000" :ai-disabled="form.processing" label="Introduction" for-id="introduction">
                     <textarea
                         id="introduction"
                         v-model="form.introduction"
@@ -100,7 +100,7 @@ function addFaq(): void {
 
             <div class="mt-6">
                 <FormField label="Content" for-id="content">
-                    <RichTextEditor v-model="form.content" />
+                    <RichTextEditor v-model="form.content" :ai-assist="form.page_type !== 'legal'" ai-field="Public page content" :ai-disabled="form.processing" />
                 </FormField>
             </div>
         </FormSection>
@@ -119,7 +119,7 @@ function addFaq(): void {
             />
 
             <div class="mt-5">
-                <FormField label="Alternative Text" for-id="header_image_alt">
+                <FormField v-model:ai-text="form.header_image_alt" ai-field="Public page header image alt text from supplied facts" :ai-max-length="255" ai-single-line :ai-disabled="form.processing" label="Alternative Text" for-id="header_image_alt">
                     <Input id="header_image_alt" v-model="form.header_image_alt" />
                 </FormField>
             </div>
@@ -251,7 +251,7 @@ function addFaq(): void {
             title="Navigation"
             description="Optionally publish this page in predefined public navigation locations. Support Center links always open /support."
         >
-            <FormField label="Navigation Label" for-id="navigation_label">
+            <FormField v-model:ai-text="form.navigation_label" ai-field="Public page navigation label" :ai-max-length="120" ai-single-line :ai-disabled="form.processing" label="Navigation Label" for-id="navigation_label">
                 <Input id="navigation_label" v-model="form.navigation_label" />
             </FormField>
 
@@ -275,7 +275,7 @@ function addFaq(): void {
             description="Optional metadata for search engines and social sharing."
         >
             <FormGrid :columns="2">
-                <FormField label="SEO Title" for-id="seo_title">
+                <FormField v-model:ai-text="form.seo_title" ai-field="Public page SEO title" :ai-max-length="255" ai-single-line :ai-disabled="form.processing" label="SEO Title" for-id="seo_title">
                     <Input id="seo_title" v-model="form.seo_title" />
                 </FormField>
 
@@ -285,7 +285,7 @@ function addFaq(): void {
             </FormGrid>
 
             <div class="mt-6">
-                <FormField label="SEO Description" for-id="seo_description">
+                <FormField v-model:ai-text="form.seo_description" ai-field="Public page SEO description" :ai-max-length="500" :ai-disabled="form.processing" label="SEO Description" for-id="seo_description">
                     <textarea
                         id="seo_description"
                         v-model="form.seo_description"

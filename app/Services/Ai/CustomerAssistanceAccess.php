@@ -12,8 +12,9 @@ class CustomerAssistanceAccess
 {
     public function available(Request $request): bool
     {
-        if (!config('customer-ai.customers') || $request->session()->has(UserImpersonationService::ORIGINAL_USER_ID)) return false;
-        if ($request->user() ? !$request->user()->email_verified_at : !config('customer-ai.guests')) return false;
+        $settings = app(AiAdministrationSettings::class)->all();
+        if (!$settings['customers'] || $request->session()->has(UserImpersonationService::ORIGINAL_USER_ID)) return false;
+        if ($request->user() ? !$request->user()->email_verified_at : !$settings['guests']) return false;
         $features = app(MarketplaceFeatureService::class);
         if (!$features->enabled('ai_integration') || !$features->enabled('ai_content_studio')) return false;
         return AiFeatureAssignment::query()->where('feature', FieldAssistanceService::CUSTOMER_FEATURE)
@@ -23,10 +24,11 @@ class CustomerAssistanceAccess
     public function reserve(Request $request): void
     {
         $identity = hash('sha256', $request->user() ? 'user:'.$request->user()->id : 'ip:'.$request->ip());
+        $settings = app(AiAdministrationSettings::class)->all();
         $limits = [
-            ['customer-ai:hour:'.$identity, (int)config('customer-ai.hourly'), 3600],
-            ['customer-ai:day:'.$identity, (int)config('customer-ai.daily'), 86400],
-            ['customer-ai:installation', (int)config('customer-ai.installation_daily'), 86400],
+            ['customer-ai:hour:'.$identity, (int)$settings['hourly'], 3600],
+            ['customer-ai:day:'.$identity, (int)$settings['daily'], 86400],
+            ['customer-ai:installation', (int)$settings['installation_daily'], 86400],
         ];
         $reserved = Cache::lock('customer-ai:quota-lock', 10)->get(function () use ($limits) {
             foreach ($limits as [$key,$max,$seconds]) if ($max <= 0 || RateLimiter::tooManyAttempts($key,$max)) return false;

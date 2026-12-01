@@ -1,1 +1,0 @@
-import{c as e}from"./dist-Bp6QRB53.js";function t(){let t=e();function n(e){return t.props.features?.[e]!==!1}return{enabled:n}}export{t};

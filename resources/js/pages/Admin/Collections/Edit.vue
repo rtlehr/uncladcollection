@@ -73,7 +73,7 @@ function cancel(): void {
                 description="Update the collection name, description, display order, and active state."
             >
                 <FormGrid :columns="2">
-                    <FormField label="Name" for-id="name" required :error="form.errors.name">
+                    <FormField v-model:ai-text="form.name" ai-field="Collection name" :ai-max-length="255" ai-single-line :ai-disabled="form.processing" label="Name" for-id="name" required :error="form.errors.name">
                         <Input id="name" v-model="form.name" placeholder="Enter collection name" />
                     </FormField>
 
@@ -88,7 +88,7 @@ function cancel(): void {
                 </FormGrid>
 
                 <div class="mt-6">
-                    <FormField label="Description" for-id="description" :error="form.errors.description">
+                    <FormField v-model:ai-text="form.description" ai-field="Collection description" :ai-max-length="12000" :ai-disabled="form.processing" label="Description" for-id="description" :error="form.errors.description">
                         <textarea
                             id="description"
                             v-model="form.description"

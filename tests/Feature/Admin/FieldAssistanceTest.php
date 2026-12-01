@@ -79,3 +79,24 @@ it('blocks assistance when AI integration is disabled', function () {
     ])->assertNotFound();
     Http::assertNothingSent();
 });
+
+it('shares independent assistance availability and hides unconfigured or disabled providers', function () {
+    $this->actingAs(fieldAssistanceAdmin())->withoutVite();
+    $check = fn ($field, $prompt) => $this->get('/')->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+        ->where('ai_assistance.field_assistance', $field)
+        ->where('ai_assistance.image_field_prompt', $prompt)
+        ->where('ai_assistance.image_field_vision', false));
+    $check(false, false);
+    assignFieldAssistanceProvider();
+    $check(true, false);
+    $provider = AiProvider::where('slug', 'field-test')->firstOrFail();
+    AiFeatureAssignment::create(['feature' => 'image_field_prompt', 'primary_provider_id' => $provider->id]);
+    $check(true, true);
+    AiFeatureAssignment::where('feature', 'field_assistance')->update(['primary_provider_id' => null]);
+    $check(false, true);
+    $provider->update(['is_enabled' => false]);
+    $check(false, false);
+    Http::fake();
+    $this->postJson('/admin/ai-content/image-field-assistance', ['action' => 'prompt', 'brief' => 'Example'])->assertStatus(409);
+    Http::assertNothingSent();
+});

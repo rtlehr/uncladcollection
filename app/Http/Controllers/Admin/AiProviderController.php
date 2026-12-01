@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AiFeatureAssignment;
 use App\Models\AiProvider;
 use App\Services\Ai\AiFeatureCatalog;
+use App\Services\Ai\AiAdministrationSettings;
+use App\Services\Ai\AiUsageReporting;
 use App\Services\Ai\AiTextGateway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -16,7 +18,7 @@ use Inertia\Response;
 
 class AiProviderController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $providers = AiProvider::query()->orderBy('name')->get()->map(fn (AiProvider $provider) => [
             'id' => $provider->id, 'name' => $provider->name, 'slug' => $provider->slug,
@@ -26,18 +28,82 @@ class AiProviderController extends Controller
             'timeout_seconds' => $provider->timeout_seconds, 'retry_times' => $provider->retry_times,
             'streaming_enabled' => $provider->streaming_enabled, 'is_enabled' => $provider->is_enabled,
             'last_tested_at' => $provider->last_tested_at?->toIso8601String(),
-            'last_test_status' => $provider->last_test_status, 'last_test_message' => $provider->last_test_message,
+            'last_test_status' => $provider->last_test_status, 'last_test_message' => match ($provider->last_test_status) {
+                'success' => 'Connected', 'failed' => 'Provider connection test failed.', default => null,
+            },
         ]);
 
         $assignments = AiFeatureAssignment::query()->get()->keyBy('feature');
 
         return Inertia::render('Admin/AiProviders/Index', [
             'providers' => $providers,
+            'administrationSettings' => app(AiAdministrationSettings::class)->all(),
+            'usageReport' => app(AiUsageReporting::class)->summary($this->usageFilters($request)),
+            'usageFilters' => $this->usageFilters($request),
+            'budgetStatus' => app(AiUsageReporting::class)->budgetStatus(),
             'features' => collect(AiFeatureCatalog::FEATURES)->map(fn ($label, $key) => [
                 'key' => $key, 'label' => $label,
                 'assignment' => optional($assignments->get($key))->only(['primary_provider_id','primary_model','fallback_provider_id','fallback_model','fallback_enabled']) ?? [],
             ])->values(),
         ]);
+    }
+
+    public function saveAdministration(Request $request, AiAdministrationSettings $settings): RedirectResponse
+    {
+        $data = $request->validate([
+            'customers' => ['required', 'boolean'], 'guests' => ['required', 'boolean'], 'support' => ['required', 'boolean'],
+            'hourly' => ['required', 'integer', 'min:0', 'max:10000'],
+            'daily' => ['required', 'integer', 'min:0', 'max:100000'],
+            'installation_daily' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'daily_budget_usd' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000'],
+            'monthly_budget_usd' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000'],
+            'retention_days' => ['sometimes', 'integer', 'in:0,32,60,90,180,365'],
+            'rates' => ['present', 'array', 'max:100'],
+            'rates.*' => ['array:provider,model,input_usd,output_usd'],
+            'rates.*.provider' => ['required', 'string', 'max:120', function ($attribute, $value, $fail) { if (! in_array($value, ['ollama', 'openai'], true) && ! AiProvider::where('slug', $value)->exists()) $fail('Select a configured or legacy provider.'); }],
+            'rates.*.model' => ['required', 'string', 'max:255'],
+            'rates.*.input_usd' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'rates.*.output_usd' => ['required', 'numeric', 'min:0', 'max:100000'],
+        ]);
+        $keys = array_map(fn ($rate) => json_encode([$rate['provider'], $rate['model']]), $data['rates']);
+        if (count($keys) !== count(array_unique($keys))) {
+            return back()->withErrors(['rates' => 'Use only one rate per provider and model.']);
+        }
+        foreach (['customers', 'guests', 'support'] as $key) $data[$key] = (bool) $data[$key];
+        foreach (['hourly', 'daily', 'installation_daily'] as $key) $data[$key] = (int) $data[$key];
+        $settings->save(array_replace($settings->all(), $data));
+        return back()->with('success', 'AI administration settings saved.');
+    }
+
+    private function usageFilters(Request $request): array
+    {
+        return $request->validate([
+            'days' => ['sometimes', 'integer', 'in:7,30,60,90,180,365'],
+            'feature' => ['nullable', 'string', 'max:100'],
+            'provider' => ['nullable', 'string', 'max:120'],
+            'model' => ['nullable', 'string', 'max:255'],
+        ]);
+    }
+
+    public function exportUsage(Request $request, AiUsageReporting $reporting): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $query = $reporting->query($this->usageFilters($request));
+        return response()->streamDownload(function () use ($query) {
+            $out = fopen('php://output', 'w');
+            $columns = ['id', 'created_at', 'feature', 'provider', 'model', 'is_fallback', 'succeeded', 'input_tokens', 'output_tokens', 'total_tokens', 'estimated_usd', 'duration_ms'];
+            fputcsv($out, $columns, ',', '"', '');
+            $query->select($columns)->chunkById(500, function ($rows) use ($out, $columns) {
+                foreach ($rows as $row) {
+                    $values = array_map(function ($column) use ($row) {
+                        $value = $row->$column;
+                        if (is_string($value) && preg_match('/^[\s\x00-\x1f]*[=+@-]/u', $value)) return "'".$value;
+                        return $value;
+                    }, $columns);
+                    fputcsv($out, $values, ',', '"', '');
+                }
+            });
+            fclose($out);
+        }, 'ai-usage.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
 
     public function store(Request $request): RedirectResponse
@@ -82,12 +148,16 @@ class AiProviderController extends Controller
     {
         $result = $gateway->test($aiProvider);
         $aiProvider->update(['last_tested_at' => now(), 'last_test_status' => $result['success'] ? 'success' : 'failed', 'last_test_message' => $result['message']]);
-        return response()->json($result, $result['success'] ? 200 : 422);
+        return response()->json($result, $result['success'] ? 200 : 422)->header('Cache-Control', 'no-store');
     }
 
     public function models(AiProvider $aiProvider, AiTextGateway $gateway): JsonResponse
     {
-        return response()->json(['models' => $gateway->listModels($aiProvider)]);
+        try {
+            return response()->json(['models' => $gateway->listModels($aiProvider)])->header('Cache-Control', 'no-store');
+        } catch (\Throwable $exception) {
+            return response()->json(['message' => 'Could not load models. Check the provider configuration.'], 503)->header('Cache-Control', 'no-store');
+        }
     }
 
     private function validatedProvider(Request $request, ?AiProvider $provider = null): array

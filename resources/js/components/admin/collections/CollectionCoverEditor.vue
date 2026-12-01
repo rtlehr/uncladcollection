@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ImageAiAssist from '@/components/ai/ImageAiAssist.vue';
 import { ImageIcon, Pencil, Trash2, Upload } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref } from 'vue';
 
@@ -128,6 +129,7 @@ onBeforeUnmount(() => {
     />
 
     <div class="space-y-4">
+        <ImageAiAssist image="" context="Marketplace collection cover" prompt-only />
         <div
             v-if="hasImage"
             class="overflow-hidden rounded-xl border bg-muted"

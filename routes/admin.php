@@ -372,13 +372,15 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             ->middleware(['permission:manage_ai_content', 'block.impersonation', 'throttle:6,1'])
             ->name('ai-content.image-field-assistance');
 
-        Route::get('/ai-providers', [AiProviderController::class, 'index'])->middleware('permission:manage_ai_content')->name('ai-providers.index');
-        Route::post('/ai-providers', [AiProviderController::class, 'store'])->middleware('permission:manage_ai_content')->name('ai-providers.store');
-        Route::put('/ai-providers/assignments', [AiProviderController::class, 'saveAssignments'])->middleware('permission:manage_ai_content')->name('ai-providers.assignments');
-        Route::put('/ai-providers/{aiProvider}', [AiProviderController::class, 'update'])->middleware('permission:manage_ai_content')->name('ai-providers.update');
-        Route::delete('/ai-providers/{aiProvider}', [AiProviderController::class, 'destroy'])->middleware('permission:manage_ai_content')->name('ai-providers.destroy');
-        Route::post('/ai-providers/{aiProvider}/test', [AiProviderController::class, 'test'])->middleware('permission:manage_ai_content')->name('ai-providers.test');
-        Route::get('/ai-providers/{aiProvider}/models', [AiProviderController::class, 'models'])->middleware('permission:manage_ai_content')->name('ai-providers.models');
+        Route::get('/ai-providers/usage/export', [AiProviderController::class, 'exportUsage'])->middleware(['permission:manage_ai_content', 'block.impersonation'])->name('ai-providers.usage.export');
+        Route::get('/ai-providers', [AiProviderController::class, 'index'])->middleware(['permission:manage_ai_content', 'block.impersonation'])->name('ai-providers.index');
+        Route::post('/ai-providers', [AiProviderController::class, 'store'])->middleware(['permission:manage_ai_content', 'block.impersonation'])->name('ai-providers.store');
+        Route::put('/ai-providers/administration', [AiProviderController::class, 'saveAdministration'])->middleware(['permission:manage_ai_content', 'block.impersonation'])->name('ai-providers.administration');
+        Route::put('/ai-providers/assignments', [AiProviderController::class, 'saveAssignments'])->middleware(['permission:manage_ai_content', 'block.impersonation'])->name('ai-providers.assignments');
+        Route::put('/ai-providers/{aiProvider}', [AiProviderController::class, 'update'])->middleware(['permission:manage_ai_content', 'block.impersonation'])->name('ai-providers.update');
+        Route::delete('/ai-providers/{aiProvider}', [AiProviderController::class, 'destroy'])->middleware(['permission:manage_ai_content', 'block.impersonation'])->name('ai-providers.destroy');
+        Route::post('/ai-providers/{aiProvider}/test', [AiProviderController::class, 'test'])->middleware(['permission:manage_ai_content', 'block.impersonation'])->name('ai-providers.test');
+        Route::get('/ai-providers/{aiProvider}/models', [AiProviderController::class, 'models'])->middleware(['permission:manage_ai_content', 'block.impersonation'])->name('ai-providers.models');
 
         Route::get('/ai-content/image-prompts', [AiSavedPromptController::class, 'index'])->middleware('permission:manage_ai_content')->name('ai-content.image-prompts.index');
         Route::get('/ai-content/image-prompts/create', [AiSavedPromptController::class, 'create'])->middleware('permission:manage_ai_content')->name('ai-content.image-prompts.create');

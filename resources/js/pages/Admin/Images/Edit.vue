@@ -112,7 +112,7 @@ onBeforeUnmount(revokeTemporaryPreview);
                         description="Update the public-facing image information."
                     >
                         <FormGrid :columns="2">
-                            <FormField
+                            <FormField v-model:ai-text="form.title" ai-field="Marketplace image title" :ai-max-length="255" ai-single-line :ai-disabled="form.processing"
                                 label="Title"
                                 for-id="title"
                                 required
@@ -147,7 +147,7 @@ onBeforeUnmount(revokeTemporaryPreview);
                         </div>
 
                         <div class="mt-6">
-                            <FormField
+                            <FormField v-model:ai-text="form.description" ai-field="Marketplace image description" :ai-max-length="12000" :ai-disabled="form.processing"
                                 label="Description"
                                 for-id="description"
                                 :error="form.errors.description"

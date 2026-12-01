@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AiFeatureAssignment;
 use App\Services\Ai\FieldAssistanceService;
 use App\Services\MarketplaceFeatureService;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +22,7 @@ class FieldAssistanceController extends Controller
             'text' => ['nullable', 'string', 'max:12000', 'required_unless:action,generate,image_prompt'],
             'instructions' => ['nullable', 'string', 'max:2000', 'required_if:action,generate,image_prompt'],
         ]);
-        if (! AiFeatureAssignment::query()->where('feature', FieldAssistanceService::FEATURE)->whereHas('primaryProvider')->exists()) {
+        if (! $assistant->available()) {
             return response()->json(['message' => 'Configure a provider for reusable field assistance in AI Providers first.'], 409);
         }
         try {

@@ -14,7 +14,7 @@ class CustomerFieldAssistanceController extends Controller
 {
     public function support(Request $request, CustomerAssistanceAccess $access, FieldAssistanceService $assistant)
     {
-        abort_unless(config('customer-ai.support') && app(MarketplaceFeatureService::class)->enabled('support_tickets') && $access->available($request),403);
+        abort_unless(app(\App\Services\Ai\AiAdministrationSettings::class)->all()['support'] && app(MarketplaceFeatureService::class)->enabled('support_tickets') && $access->available($request),403);
         $data = $request->validate(['action'=>'required|in:rewrite,proofread,shorten','text'=>'required|string|max:4000','instructions'=>'nullable|string|max:1000']);
         $access->reserve($request);
         return $this->suggest($assistant, $data + ['field'=>'Support request description','administrator_instructions'=>'Clarify the problem without inventing details.']);

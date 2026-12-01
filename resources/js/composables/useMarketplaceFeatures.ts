@@ -6,6 +6,9 @@ export function useMarketplaceFeatures() {
     const page = usePage();
     function enabled(feature: MarketplaceFeature): boolean {
         const features = page.props.features as Record<string, boolean> | undefined;
+        if (feature.startsWith('ai_')) {
+            return features?.ai_integration === true && features?.[feature] === true;
+        }
         return features?.[feature] !== false;
     }
     return { enabled };

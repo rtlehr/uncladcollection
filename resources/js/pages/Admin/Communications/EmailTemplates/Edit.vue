@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AiAssistButton from '@/components/ai/AiAssistButton.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { RotateCcw, Send } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -115,12 +116,14 @@ function sendTest(): void {
                         <div class="space-y-2">
                             <Label for="subject">Subject</Label>
                             <Input id="subject" v-model="form.subject" />
+                            <AiAssistButton v-model="form.subject" field="Email template subject" :max-length="255" single-line preserve-template-variables :allowed-actions="['rewrite','proofread','shorten','expand']" :disabled="form.processing || !form.subject.trim()" />
                             <InputError :message="form.errors.subject" />
                         </div>
 
                         <div class="space-y-2">
                             <Label for="preview_text">Preview text</Label>
                             <Input id="preview_text" v-model="form.preview_text" />
+                            <AiAssistButton v-model="form.preview_text" field="Email template preview text" :max-length="255" single-line preserve-template-variables :allowed-actions="['rewrite','proofread','shorten','expand']" :disabled="form.processing || !form.preview_text.trim()" />
                             <InputError :message="form.errors.preview_text" />
                         </div>
 
@@ -133,6 +136,7 @@ function sendTest(): void {
                         <div class="space-y-2">
                             <Label for="body_text">Plain-text fallback</Label>
                             <Textarea id="body_text" v-model="form.body_text" class="min-h-52 font-mono text-xs" />
+                            <AiAssistButton v-model="form.body_text" field="Email template plain-text fallback" :max-length="20000" preserve-template-variables :allowed-actions="['rewrite','proofread','shorten','expand']" :disabled="form.processing || !form.body_text.trim()" />
                             <InputError :message="form.errors.body_text" />
                         </div>
 

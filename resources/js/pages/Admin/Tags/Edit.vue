@@ -86,7 +86,7 @@ function cancel() {
                 </FormGrid>
 
                 <div class="mt-6">
-                    <FormField
+                    <FormField v-model:ai-text="form.description" ai-field="Existing marketplace tag description" :ai-max-length="2000" :ai-disabled="form.processing"
                         label="Description"
                         for-id="description"
                         :error="form.errors.description"

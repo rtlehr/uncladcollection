@@ -61,6 +61,18 @@ class HandleInertiaRequests extends Middleware
 
             'features' => fn () => app(\App\Services\MarketplaceFeatureService::class)->all(),
 
+            'ai_assistance' => function () use ($user, $request) {
+                $keys = ['field_assistance', 'image_field_prompt', 'image_field_vision'];
+                $features = app(\App\Services\MarketplaceFeatureService::class);
+                if (! $user || ! in_array('manage_ai_content', $user->allPermissionNames(), true)
+                    || $request->session()->has(UserImpersonationService::ORIGINAL_USER_ID)
+                    || ! $features->enabled('ai_integration') || ! $features->enabled('ai_content_studio')) {
+                    return array_fill_keys($keys, false);
+                }
+                $assistant = app(\App\Services\Ai\FieldAssistanceService::class);
+                return array_combine($keys, array_map(fn ($key) => $assistant->available($key), $keys));
+            },
+
             'site' => fn () => $this->sitePayload(),
 
             'seo' => fn () => $this->seoPayload(),

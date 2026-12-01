@@ -179,6 +179,11 @@ it('preserves AI preferences and blocks AI routes when the master switch is disa
     }
     $this->post('/admin/assets/1/ai-suggestions')->assertNotFound();
     $this->post('/admin/blog-posts/ai-assist')->assertNotFound();
+    \Illuminate\Support\Facades\Http::fake();
+    $this->postJson('/admin/ai-content/field-assistance', ['action' => 'generate', 'instructions' => 'A product title'])->assertNotFound();
+    $this->postJson('/admin/ai-content/image-field-assistance', ['action' => 'prompt', 'brief' => 'Product photography'])->assertNotFound();
+    $this->postJson('/support/ai-assistance', ['action' => 'rewrite', 'text' => 'Sample'])->assertForbidden();
+    \Illuminate\Support\Facades\Http::assertNothingSent();
     $this->post('/admin/discovery/search-intelligence/1/analyze')->assertNotFound();
     $service = app(MarketplaceFeatureService::class);
     foreach (['ai_image_analysis', 'ai_content_studio', 'ai_search_analysis'] as $key) {

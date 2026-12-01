@@ -40,6 +40,19 @@ const builtInOptions: Record<string, Array<{ value: string; label: string }>> = 
     ],
 };
 
+// Explicit allowlist: never offer assistance on URLs, identifiers or settings such as credentials.
+const aiFields: Record<string, number> = {
+    'general.site_tagline': 255,
+    'seo.default_meta_title': 255, 'seo.default_meta_description': 500,
+    'homepage.hero_eyebrow': 120, 'homepage.hero_title': 255, 'homepage.hero_description': 3000,
+    'homepage.hero_primary_button_label': 120, 'homepage.hero_secondary_button_label': 120,
+    'homepage.statistics_heading': 255, 'homepage.collections_eyebrow': 120, 'homepage.collections_title': 255,
+    'homepage.collections_description': 3000, 'homepage.images_eyebrow': 120, 'homepage.images_title': 255,
+    'homepage.images_description': 3000, 'homepage.articles_eyebrow': 120, 'homepage.articles_title': 255,
+    'homepage.articles_description': 3000, 'homepage.why_title': 255, 'homepage.why_description': 3000,
+    'homepage.cta_title': 255, 'homepage.cta_description': 3000, 'homepage.cta_button_label': 120,
+};
+const aiLimit = computed(() => ['text','textarea'].includes(props.setting.setting_type) ? aiFields[`${props.setting.group_name}.${props.setting.setting_key}`] : undefined);
 const effectiveOptions = computed(() =>
     props.options ?? builtInOptions[props.setting.setting_key] ?? [],
 );
@@ -73,6 +86,11 @@ function updateValue(value: string | number) {
         :for-id="`setting-${setting.id}`"
         :description="setting.description ?? undefined"
         :error="error"
+        :ai-text="aiLimit && !effectiveOptions.length ? modelValue : undefined"
+        :ai-field="`Website ${setting.group_name} ${settingLabel(setting.setting_key)}`"
+        :ai-max-length="aiLimit"
+        :ai-single-line="setting.setting_type === 'text'"
+        @update:ai-text="updateValue"
     >
 
         <select

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ImageAiAssist from '@/components/ai/ImageAiAssist.vue';
 import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
 const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { Head, router, useForm } from '@inertiajs/vue3';
@@ -141,10 +142,11 @@ function submit() {
                     <FormSection v-show="activeSection === 'asset-details'"
                         id="asset-details" class="scroll-mt-24" title="Asset Details" description="Customer-facing information for the asset listing.">
                         <div class="grid gap-4 md:grid-cols-2">
-                            <FormField label="Title" for-id="title" required :error="form.errors.title"><Input id="title" v-model="form.title" /></FormField>
+                            <FormField v-model:ai-text="form.title" ai-field="Marketplace asset or product title" :ai-max-length="255" ai-single-line :ai-disabled="form.processing" label="Title" for-id="title" required :error="form.errors.title"><Input id="title" v-model="form.title" /></FormField>
                             <FormField label="Photographer / Creator" for-id="photographer" :error="form.errors.photographer"><Input id="photographer" v-model="form.photographer" /></FormField>
-                            <FormField class="md:col-span-2" label="Description" for-id="description" :error="form.errors.description"><textarea id="description" v-model="form.description" rows="5" class="w-full rounded-md border bg-background px-3 py-2 text-sm" /></FormField>
+                            <FormField v-model:ai-text="form.description" ai-field="Marketplace asset or product description and selling points" :ai-max-length="12000" :ai-disabled="form.processing" class="md:col-span-2" label="Description" for-id="description" :error="form.errors.description"><textarea id="description" v-model="form.description" rows="5" class="w-full rounded-md border bg-background px-3 py-2 text-sm" /></FormField>
                             <FormField class="md:col-span-2" label="Keywords" for-id="keywords" :error="form.errors.tag_names"><CreatableTagInput v-model="form.tag_names" :options="imageTags" /></FormField>
+                            <div class="md:col-span-2"><ImageAiAssist image="" context="Marketplace product photography" prompt-only /></div>
                         </div>
                     </FormSection>
                     <FormSection v-show="activeSection === 'asset-files'"

@@ -85,7 +85,7 @@ const errorId = computed(() =>
                 :invalid="Boolean(error)"
             />
 
-            <AiAssistButton v-if="aiText !== undefined" :model-value="aiText ?? ''" :field="aiField ?? label" :max-length="aiMaxLength" :single-line="aiSingleLine" :disabled="aiDisabled" @update:model-value="emit('update:aiText', $event)" />
+            <AiAssistButton v-if="aiText !== undefined" :model-value="aiText ?? ''" :field="aiField ?? label" :max-length="aiMaxLength" :single-line="aiSingleLine" :allowed-actions="['generate','rewrite','proofread','shorten','expand']" :disabled="aiDisabled" @update:model-value="emit('update:aiText', $event)" />
 
             <p
                 v-if="description && layout === 'vertical'"

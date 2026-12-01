@@ -382,3 +382,11 @@ Artisan::command('cms:deliver-form-notifications {--limit=20}', function (): int
 if (config('cms-forms.background_delivery')) {
     Schedule::command('cms:deliver-form-notifications')->everyMinute()->withoutOverlapping();
 }
+
+Artisan::command('ai:prune-usage {--apply : Permanently delete expired usage records}', function (): int {
+    $apply = (bool) $this->option('apply');
+    $count = app(\App\Services\Ai\AiUsageReporting::class)->prune($apply);
+    $this->info($apply ? "Removed {$count} AI usage records." : "{$count} AI usage records eligible for deletion.");
+    return 0;
+})->purpose('Prune AI usage records according to the saved retention policy');
+Schedule::command('ai:prune-usage --apply')->dailyAt('04:10')->withoutOverlapping();

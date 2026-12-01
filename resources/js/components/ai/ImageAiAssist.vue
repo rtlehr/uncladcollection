@@ -3,17 +3,21 @@ import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useFieldAssistance } from '@/composables/useFieldAssistance';
-const props = defineProps<{ image: string; context: string; allowAlt?: boolean; allowCaption?: boolean }>();
+const props = defineProps<{ image: string; context: string; allowAlt?: boolean; allowCaption?: boolean; promptOnly?: boolean }>();
 const emit = defineEmits<{ alt: [value: string]; caption: [value: string] }>();
-const available = useFieldAssistance();
+const promptAvailable = useFieldAssistance('image_field_prompt');
+const visionAvailable = useFieldAssistance('image_field_vision');
+const available = computed(() => promptAvailable.value || (!props.promptOnly && visionAvailable.value));
 const open = ref(false), busy = ref(false), action = ref('prompt'), brief = ref(''), instructions = ref(''), result = ref(''), error = ref(''), copied = ref(false), originalImage = ref('');
 const vision = computed(() => ['alt','caption','describe'].includes(action.value));
 const changed = computed(() => vision.value && props.image !== originalImage.value);
 const canApply = computed(() => !busy.value && !changed.value && available.value && result.value.trim() !== '' && result.value.length <= 500 && !/[\r\n]/.test(result.value) && ((action.value === 'alt' && props.allowAlt) || (action.value === 'caption' && props.allowCaption)));
 let serial = 0;
-watch(open, value => { serial++; busy.value = false; error.value = ''; result.value = ''; copied.value = false; brief.value = ''; instructions.value = ''; originalImage.value = props.image; if(value) action.value = 'prompt'; });
+watch(available, value => { if (!value) open.value = false; });
+watch(open, value => { serial++; busy.value = false; error.value = ''; result.value = ''; copied.value = false; brief.value = ''; instructions.value = ''; originalImage.value = props.image; if(value) action.value = promptAvailable.value ? 'prompt' : 'alt'; });
 watch([action, brief, instructions], () => { result.value = ''; copied.value = false; });
 async function generate() {
+    if (!available.value || busy.value || (vision.value ? props.promptOnly || !visionAvailable.value : !promptAvailable.value)) return;
     const id = ++serial; busy.value = true; error.value = ''; result.value = ''; copied.value = false;
     try {
         const cookie = document.cookie.split('; ').find(c => c.startsWith('XSRF-TOKEN='));
@@ -36,8 +40,8 @@ function apply() { if(!canApply.value) return; if(action.value === 'alt') emit('
         <Dialog v-model:open="open">
             <DialogContent class="max-h-[85vh] overflow-y-auto">
                 <DialogTitle>AI image assistance</DialogTitle>
-                <DialogDescription>Generate prompts or analyze a CMS library image. For analysis, the actual image is sent to the configured vision provider, including any enabled fallback. Do not use confidential images.</DialogDescription>
-                <label class="grid gap-1 text-sm">Action<select v-model="action" :disabled="busy" class="rounded border bg-background p-2"><option value="prompt">Generate image prompt</option><option value="refine">Refine image prompt</option><option value="alt">Suggest alternative text</option><option value="caption">Suggest caption</option><option value="describe">Describe image</option></select></label>
+                <DialogDescription>{{ promptOnly ? 'Generate or refine a prompt for an external image-generation tool. No image is sent or generated.' : 'Generate prompts or analyze a CMS library image. For analysis, the actual image is sent to the configured vision provider, including any enabled fallback. Do not use confidential images.' }}</DialogDescription>
+                <label class="grid gap-1 text-sm">Action<select v-model="action" :disabled="busy" class="rounded border bg-background p-2"><option v-if="promptAvailable" value="prompt">Generate image prompt</option><option v-if="promptAvailable" value="refine">Refine image prompt</option><option v-if="!promptOnly && visionAvailable" value="alt">Suggest alternative text</option><option v-if="!promptOnly && visionAvailable" value="caption">Suggest caption</option><option v-if="!promptOnly && visionAvailable" value="describe">Describe image</option></select></label>
                 <label v-if="!vision" class="grid gap-1 text-sm">{{action==='refine'?'Existing prompt':'Image idea'}}<textarea v-model="brief" :disabled="busy" maxlength="4000" rows="4" class="rounded border bg-background p-2"/></label>
                 <template v-else><img v-if="originalImage" :src="originalImage" alt="Image to analyze" class="max-h-40 w-full object-contain"/><p class="text-xs text-muted-foreground">Analysis requires an image saved in the CMS library (up to 5 MB). External image URLs are not supported.</p></template>
                 <label class="grid gap-1 text-sm">Additional instructions<textarea v-model="instructions" :disabled="busy" maxlength="2000" rows="3" class="rounded border bg-background p-2"/></label>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AiAssistButton from '@/components/ai/AiAssistButton.vue';
 import { Link } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -185,6 +186,7 @@ defineEmits<{
                 rows="3"
                 placeholder="Short explanation shown to customers."
             />
+            <AiAssistButton v-if="form.description?.trim()" v-model="form.description" field="Existing license description; preserve all rights, restrictions and terms exactly" :allowed-actions="['proofread','rewrite','shorten']" :disabled="form.processing" :max-length="12000" />
             <p v-if="form.errors.description" class="text-sm text-red-600">
                 {{ form.errors.description }}
             </p>

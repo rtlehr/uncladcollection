@@ -1,1 +1,0 @@
-import{_ as e}from"./vue.runtime.esm-bundler-BWe95MEy.js";import{c as t}from"./dist-Bp6QRB53.js";function n(){let n=t();return e(()=>{let e=n.props.features,t=n.props.auth;return n.props.impersonation?.active!==!0&&e?.ai_integration===!0&&e?.ai_content_studio===!0&&t?.user?.permissions?.includes(`manage_ai_content`)===!0})}export{n as t};

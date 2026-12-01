@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AiFeatureAssignment;
+use App\Services\Ai\FieldAssistanceService;
 use App\Services\Ai\AiTextGateway;
 use App\Services\MarketplaceFeatureService;
 use Illuminate\Http\JsonResponse;
@@ -35,7 +35,7 @@ class ImageFieldAssistanceController extends Controller
         ]);
         $vision = in_array($data['action'], ['alt', 'caption', 'describe'], true);
         $feature = $vision ? 'image_field_vision' : 'image_field_prompt';
-        if (! AiFeatureAssignment::query()->where('feature', $feature)->whereHas('primaryProvider')->exists()) {
+        if (! app(FieldAssistanceService::class)->available($feature)) {
             return response()->json(['message' => 'Configure the corresponding image assistance assignment in AI Providers first.'], 409)->header('Cache-Control', 'no-store');
         }
         $options = ['max_tokens' => $vision ? 800 : 1500, 'temperature' => 0.2];

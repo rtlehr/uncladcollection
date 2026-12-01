@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AiProvider extends Model
 {
+    protected $hidden = ['api_key'];
+
     protected $fillable = [
         'name', 'slug', 'driver', 'base_url', 'api_key', 'default_model',
         'connect_timeout_seconds', 'timeout_seconds', 'retry_times',

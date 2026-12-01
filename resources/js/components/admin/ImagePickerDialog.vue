@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Images, Search, X } from '@lucide/vue';
 import { ref, watch } from 'vue';
+import ImageAiAssist from '@/components/ai/ImageAiAssist.vue';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -160,11 +161,10 @@ function selectImage(image: LibraryImage) {
                 </div>
 
                 <div v-else class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                    <div v-for="image in images" :key="image.id" class="space-y-2">
                     <button
-                        v-for="image in images"
-                        :key="image.id"
                         type="button"
-                        class="overflow-hidden rounded-md border bg-card text-left shadow-sm transition hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        class="w-full overflow-hidden rounded-md border bg-card text-left shadow-sm transition hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         title="Select this image"
                         @click="selectImage(image)"
                     >
@@ -194,6 +194,8 @@ function selectImage(image: LibraryImage) {
                             </div>
                         </div>
                     </button>
+                    <ImageAiAssist v-if="endpoint === '/admin/cms-media' && image.public_url" :image="image.public_url" context="CMS media library image" />
+                    </div>
                 </div>
             </div>
             <div v-if="endpoint && (page > 1 || hasMore)" class="flex items-center justify-center gap-3 border-t p-2">

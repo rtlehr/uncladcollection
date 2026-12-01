@@ -151,6 +151,8 @@ class AssetAiAssistantTest extends TestCase
         $this->assertSame('openai', $suggestion->provider);
         $this->assertSame('gpt-4.1-mini', $suggestion->model);
         $this->assertSame(200, $suggestion->total_tokens);
+        $this->assertDatabaseHas('ai_usage_events', ['feature' => 'asset_image_analysis', 'provider' => 'ollama', 'succeeded' => false, 'is_fallback' => false]);
+        $this->assertDatabaseHas('ai_usage_events', ['feature' => 'asset_image_analysis', 'provider' => 'openai', 'succeeded' => true, 'is_fallback' => true, 'total_tokens' => 200]);
 
         Http::assertSentCount(2);
     }

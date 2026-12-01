@@ -46,3 +46,29 @@ it('enforces installation request quota even for permitted guests', function(){
     $this->postJson($url,$payload)->assertStatus(429);
     Http::assertSentCount(1);
 });
+
+
+it('blocks configured customer and guest assistance when the master AI feature is disabled', function () {
+    [$url, $payload] = customerAiFixture();
+    config(['customer-ai.guests' => true, 'customer-ai.support' => true]);
+    \Illuminate\Support\Facades\DB::table('marketplace_features')->updateOrInsert(
+        ['feature' => 'ai_integration'],
+        ['enabled' => false, 'created_at' => now(), 'updated_at' => now()]
+    );
+    $this->postJson($url, $payload)->assertForbidden();
+    $this->actingAs(User::factory()->create(['email_verified_at' => now()]));
+    $this->postJson($url, $payload)->assertForbidden();
+    $this->postJson('/support/ai-assistance', ['action' => 'rewrite', 'text' => 'Sample'])->assertForbidden();
+    Http::assertNothingSent();
+});
+
+it('honors saved administration settings over environment defaults', function () {
+    [$url, $payload] = customerAiFixture();
+    $settings = app(\App\Services\Ai\AiAdministrationSettings::class);
+    $settings->save(array_replace($settings->all(), ['guests' => true, 'installation_daily' => 1]));
+    $this->postJson($url, $payload)->assertOk();
+    $this->postJson($url, $payload)->assertStatus(429);
+    $settings->save(array_replace($settings->all(), ['customers' => false]));
+    $this->postJson($url, $payload)->assertForbidden();
+    Http::assertSentCount(1);
+});
