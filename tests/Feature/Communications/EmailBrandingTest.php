@@ -67,3 +67,17 @@ it('falls back to a stored horizontal logo then to text when no usable logo exis
     setEmailBrandingValue('email', 'show_logo', 'false', 'boolean');
     expect(app(EmailBranding::class)->inlineLogo())->toBeNull();
 });
+
+it('uses the current installation name and footer without retaining previous branding', function () {
+    $renderer = app(\App\Services\Communications\EmailTemplateRenderer::class);
+    setEmailBrandingValue('general', 'site_name', 'First Shop');
+    setEmailBrandingValue('email', 'footer_text', 'First footer');
+    $first = $renderer->render('account.welcome', ['site_name' => 'Wrong name', 'customer_name' => 'Member', 'account_url' => 'https://example.com/account']);
+    expect($first->subject)->toBe('Welcome to First Shop');
+    expect(view('emails.templated-text', ['template' => $first])->render())->toContain('First footer');
+    setEmailBrandingValue('general', 'site_name', 'Second Shop');
+    setEmailBrandingValue('email', 'footer_text', '');
+    $second = $renderer->render('account.welcome', ['customer_name' => 'Member', 'account_url' => 'https://example.com/account']);
+    expect($second->subject)->toBe('Welcome to Second Shop');
+    expect(view('emails.templated-text', ['template' => $second])->render())->toContain('This message was sent by Second Shop.')->not->toContain('First Shop', 'First footer');
+});

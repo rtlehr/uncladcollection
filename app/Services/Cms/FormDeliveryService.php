@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 class FormDeliveryService {
     private function variables(CmsFormSubmission $s): array {
-        return ['{reference}'=>(string)$s->id,'{form}'=>$s->version->definition['title'],'{site}'=>(string)config('app.name'),'{date}'=>$s->created_at->toDateTimeString()];
+        return ['{reference}'=>(string)$s->id,'{form}'=>$s->version->definition['title'],'{site}'=>marketplace_site_name(),'{date}'=>$s->created_at->toDateTimeString()];
     }
     private function text(string $html):string {return html_entity_decode(strip_tags(preg_replace('/<\/?(?:p|br|li|h[1-6])\b[^>]*>/i',"\n",$html)),ENT_QUOTES|ENT_HTML5,'UTF-8');}
     private function staffRecipients(CmsFormSubmission $s,array $n):array {
@@ -43,11 +43,16 @@ class FormDeliveryService {
             $body=(new \HTMLPurifier($config))->purify($template);
             $body=strtr($body,array_map(fn($v)=>htmlspecialchars($v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'),$vars));
             if($link) $body.='<p><a href="'.htmlspecialchars($link,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'">View submission</a></p>';
-            Mail::html($body,$configure);
+            $text = strtr($this->text($template), $vars).($link ? "\n".$link : '');
+            $rendered = new \App\Services\Communications\RenderedEmailTemplate('cms.form_notification', $subject, null, $body, $text);
+            Mail::send(['html'=>'emails.templated','text'=>'emails.templated-text'], ['template'=>$rendered], $configure);
         } else {
             $body=strtr($this->text($template),$vars).($link?"\n".$link:'');
-            Mail::raw($body,$configure);
+            Mail::raw($this->brandedText($body),$configure);
         }
+    }
+    private function brandedText(string $body): string {
+        return $body."\n\n--\n".app(\App\Services\Communications\EmailBranding::class)->values()['footer'];
     }
     private function attempt(CmsFormSubmission $s,string $kind,callable $action,?string $recipientKey=null):void {
         $id=DB::table('cms_form_delivery_attempts')->insertGetId(['cms_form_submission_id'=>$s->id,'kind'=>$kind,'status'=>'pending','recipient_key'=>$recipientKey,'created_at'=>now(),'updated_at'=>now()]);
@@ -124,7 +129,7 @@ class FormDeliveryService {
                     if(!is_string($email)||!filter_var($email,FILTER_VALIDATE_EMAIL)||hash('sha256',strtolower($email))!==$attempt->recipient_key)throw new \RuntimeException('Recipient missing');
                     if($attempt->kind==='guest') {
                         if(!config('cms-forms.guest_confirmations')||empty($n['guest_confirmation'])||$s->user_id||$s->created_at->lt(now()->subHours(2))) {$status='cancelled';}
-                        else Mail::raw('A website form was submitted using this email address. If you did not submit it, you can ignore this message.',fn($m)=>$m->to($email)->subject('Website form acknowledgment'));
+                        else Mail::raw('A website form was submitted using this email address. If you did not submit it, you can ignore this message.'."\n\n--\n".marketplace_site_name(),fn($m)=>$m->to($email)->subject('Website form acknowledgment'));
                     } else {
                         $user=$s->user_id?User::find($s->user_id):null;
                         if(!$user?->email_verified_at||strcasecmp($email,$user->email)!==0)$status='cancelled';

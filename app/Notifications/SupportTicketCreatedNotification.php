@@ -31,8 +31,19 @@ class SupportTicketCreatedNotification extends Notification implements ShouldQue
             ? route('support.guest.show', [$this->ticket, $this->guestToken])
             : route('support.show', $this->ticket);
 
-        $email = $notifiable->email ?? $notifiable->routes['mail'] ?? $this->ticket->guest_email;
+        $email = $notifiable->email ?? $notifiable->routeNotificationFor('mail', $this);
         $name = $notifiable->name ?? $this->ticket->guest_name ?? 'Customer';
+        // On-demand notifications accept either an address or an address => name map.
+        if (is_array($email)) {
+            $key = array_key_first($email);
+            if (is_string($key)) {
+                $name = $email[$key] ?: $name;
+                $email = $key;
+            } else {
+                $email = $email[$key] ?? null;
+            }
+        }
+        $email ??= $this->ticket->guest_email;
 
         $rendered = app(EmailTemplateRenderer::class)->render('support.ticket_created', [
             'customer_name' => $name,

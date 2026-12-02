@@ -29,7 +29,7 @@ it('deduplicates conditional staff recipients and retries only the failed recipi
 it('escapes submitted field values in formatted staff emails',function(){
  [,$d,$s]=deliveryFixture();$key=$d['fields'][0]['id'];$d['notifications']['html_email']=true;$d['notifications']['body']='<p><strong>Answer:</strong> {field:'.$key.'}</p>';
  $s->version->update(['definition'=>app(FormDefinitionValidator::class)->validate($d)]);$s->forceFill(['answers'=>[$key=>'<img src=x onerror=alert(1)>']])->save();$s->refresh();
- Mail::shouldReceive('html')->once()->withArgs(fn($body,$callback)=>str_contains($body,'<strong>Answer:</strong>')&&str_contains($body,'&lt;img')&&!str_contains($body,'<img'))->andReturnNull();
+ Mail::shouldReceive('send')->once()->withArgs(fn($views,$data,$callback)=>$views['html']==='emails.templated'&&str_contains($data['template']->html,'<strong>Answer:</strong>')&&str_contains($data['template']->html,'&lt;img')&&!str_contains($data['template']->html,'<img'))->andReturnNull();
  app(FormDeliveryService::class)->deliver($s);$this->assertDatabaseHas('cms_form_delivery_attempts',['cms_form_submission_id'=>$s->id,'status'=>'sent']);
 });
 it('rejects invalid notification routing choices',function(){[,$d]=deliveryFixture();$d['notifications']['routes']=[['field'=>$d['fields'][0]['id'],'value'=>'Sales','email'=>'staff@example.com']];expect(fn()=>app(FormDefinitionValidator::class)->validate($d))->toThrow(\Illuminate\Validation\ValidationException::class);});
@@ -69,4 +69,12 @@ it('persists the notification outbox with a public submission without sending ma
  $this->postJson('/cms-forms/'.$f->public_id,['revision'=>1,'answers'=>[$key=>'another@example.com']])->assertCreated();
  $this->assertDatabaseHas('cms_form_delivery_attempts',['kind'=>'staff','status'=>'pending']);
  $this->assertDatabaseCount('cms_form_delivery_attempts',1);
+});
+
+it('preserves plain text delivery and adds the installation footer',function(){
+ [,, $s]=deliveryFixture();
+ $footer=app(\App\Services\Communications\EmailBranding::class)->values()['footer'];
+ Mail::shouldReceive('raw')->once()->withArgs(fn($body,$callback)=>str_contains($body,'Reference '.$s->id)&&str_contains($body,$footer)&&!str_contains($body,'<p>'))->andReturnNull();
+ app(FormDeliveryService::class)->deliver($s);
+ $this->assertDatabaseHas('cms_form_delivery_attempts',['cms_form_submission_id'=>$s->id,'status'=>'sent']);
 });

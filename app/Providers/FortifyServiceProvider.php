@@ -29,6 +29,23 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Keep Laravel's password broker and token lifecycle unchanged.
+        \Illuminate\Auth\Notifications\ResetPassword::toMailUsing(function ($user, $token) {
+            $url = url(route('password.reset', [
+                'token' => $token,
+                'email' => $user->getEmailForPasswordReset(),
+            ], false));
+            $rendered = app(\App\Services\Communications\EmailTemplateRenderer::class)->render('account.password_reset', [
+                'customer_name' => $user->name,
+                'customer_email' => $user->getEmailForPasswordReset(),
+                'reset_url' => $url,
+                'expiration_minutes' => (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60),
+            ]);
+
+            return (new \Illuminate\Notifications\Messages\MailMessage)
+                ->subject($rendered->subject)
+                ->view(['html' => 'emails.templated', 'text' => 'emails.templated-text'], ['template' => $rendered]);
+        });
         $this->configureActions();
         $this->configureViews();
         $this->configureRateLimiting();

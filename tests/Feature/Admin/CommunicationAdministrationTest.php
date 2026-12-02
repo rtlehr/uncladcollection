@@ -80,3 +80,26 @@ it('retries a failed delivery with retained template data', function () {
         'status' => 'sent',
     ]);
 });
+
+it('preserves unsubscribe links on optional email retries and blocks retries after opt out', function () {
+    Mail::fake();
+    $this->seed(Database\Seeders\EmailTemplateSeeder::class);
+    $user = \App\Models\User::factory()->create();
+    $preference = \App\Models\NotificationPreference::query()->create([
+        'user_id' => $user->id, 'category' => 'discovery', 'in_app_enabled' => true,
+        'email_enabled' => true, 'email_frequency' => 'immediate',
+    ]);
+    $log = EmailDeliveryLog::query()->create([
+        'template_key' => 'account.welcome', 'user_id' => $user->id,
+        'recipient_email' => $user->email, 'subject' => 'Welcome', 'status' => 'failed',
+        'context' => ['category' => 'discovery', 'template_data' => [
+            'customer_name' => $user->name, 'customer_email' => $user->email, 'account_url' => url('/account'),
+        ]],
+    ]);
+    $admin = communicationsAdmin();
+    $this->actingAs($admin)->post("/admin/communications/delivery-activity/{$log->id}/retry")->assertRedirect();
+    Mail::assertSent(RenderedTemplateMail::class, fn ($mail) => str_contains($mail->unsubscribeUrl ?? '', 'signature='));
+    $preference->update(['email_enabled' => false, 'email_frequency' => 'off']);
+    $this->post("/admin/communications/delivery-activity/{$log->id}/retry")->assertStatus(422);
+    Mail::assertSentCount(1);
+});

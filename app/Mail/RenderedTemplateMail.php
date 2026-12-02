@@ -13,7 +13,7 @@ class RenderedTemplateMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public readonly RenderedEmailTemplate $rendered) {}
+    public function __construct(public readonly RenderedEmailTemplate $rendered, public readonly ?string $unsubscribeUrl = null) {}
 
     public function envelope(): Envelope
     {
@@ -27,6 +27,7 @@ class RenderedTemplateMail extends Mailable
             text: 'emails.templated-text',
             with: [
                 'template' => $this->rendered,
+                'unsubscribeUrl' => $this->unsubscribeUrl,
             ],
         );
     }

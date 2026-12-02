@@ -69,20 +69,24 @@ class CustomerAccountNotification extends Notification implements ShouldQueue
                 );
         }
 
-        $mail = (new MailMessage)
-            ->subject($this->title)
-            ->greeting('Hello '.$notifiable->name.'.')
-            ->line($this->message);
-
-        if ($this->actionUrl) {
-            $mail->action($this->actionLabel ?: 'View details', $this->actionUrl);
+        $html = '<p>Hello '.e($notifiable->name).'.</p><p>'.nl2br(e($this->message)).'</p>';
+        $text = 'Hello '.$notifiable->name.".\n\n".$this->message;
+        if ($this->actionUrl && in_array(strtolower((string) parse_url($this->actionUrl, PHP_URL_SCHEME)), ['http', 'https'], true)) {
+            $label = $this->actionLabel ?: 'View details';
+            $html .= '<p><a href="'.e($this->actionUrl).'">'.e($label).'</a></p>';
+            $text .= "\n\n".$label.': '.$this->actionUrl;
         }
+        $preferences = 'You can manage your communication preferences from your '.marketplace_site_name().' account.';
+        $rendered = new \App\Services\Communications\RenderedEmailTemplate(
+            'system.customer_notification', $this->title, null,
+            $html.'<p>'.e($preferences).'</p>', $text."\n\n".$preferences,
+        );
 
-        if ($unsubscribeUrl) {
-            $mail->line('This is an optional email. Unsubscribe from this category: '.$unsubscribeUrl);
-        }
-
-        return $mail->line('You can manage your communication preferences from your '.marketplace_site_name().' account.');
+        return (new MailMessage)
+            ->subject($rendered->subject)
+            ->view(['html' => 'emails.templated', 'text' => 'emails.templated-text'], [
+                'template' => $rendered, 'unsubscribeUrl' => $unsubscribeUrl,
+            ]);
     }
 
     private function createDeliveryLog(object $notifiable, string $subject): ?int

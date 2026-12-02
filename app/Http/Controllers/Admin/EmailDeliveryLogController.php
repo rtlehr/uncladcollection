@@ -57,6 +57,22 @@ class EmailDeliveryLogController extends Controller
         $data = data_get($emailDeliveryLog->context, 'template_data');
         abort_unless(is_array($data), 422, 'This older delivery does not contain enough template data to retry safely.');
 
+        // Optional messages must still be authorized at retry time and retain a fresh unsubscribe link.
+        $unsubscribeUrl = null;
+        $category = data_get($emailDeliveryLog->context, 'category');
+        if (is_string($category) && $category !== '') {
+            $definition = app(\App\Services\Notifications\NotificationCategoryRegistry::class)->get($category);
+            if (! $definition['transactional']) {
+                $user = $emailDeliveryLog->user;
+                abort_unless($user && strcasecmp($user->email, $emailDeliveryLog->recipient_email) === 0, 422, 'The original recipient is no longer available.');
+                $preference = \App\Models\NotificationPreference::query()->where('user_id', $user->id)->where('category', $category)->first();
+                abort_unless(app(\App\Services\MarketplaceFeatureService::class)->enabled('customer_notifications')
+                    && ($preference?->email_enabled ?? $definition['default_email'])
+                    && ($preference?->email_frequency ?? 'immediate') === 'immediate', 422, 'The recipient no longer permits this optional email.');
+                $unsubscribeUrl = app(\App\Services\Communications\CommunicationPreferenceService::class)->unsubscribeUrl($user, $category);
+            }
+        }
+
         $retry = EmailDeliveryLog::query()->create([
             'retried_from_id' => $emailDeliveryLog->id,
             'email_template_id' => $emailDeliveryLog->email_template_id,
@@ -72,7 +88,7 @@ class EmailDeliveryLogController extends Controller
         try {
             $rendered = $renderer->render($retry->template_key, $data);
             $policy = app(\App\Services\Communications\EmailDeliverySafety::class)->policy();
-            Mail::to($retry->recipient_email)->send(new RenderedTemplateMail($rendered));
+            Mail::to($retry->recipient_email)->send(new RenderedTemplateMail($rendered, $unsubscribeUrl));
             if ($policy['mode'] !== 'normal') {
                 $retry->update(['subject' => $rendered->subject, 'status' => $policy['mode'] === 'redirect' ? 'redirected' : 'suppressed', 'context' => [...($retry->context ?? []), 'actual_recipient' => $policy['recipient']]]);
                 return back()->with('success', $policy['mode'] === 'redirect' ? 'Email routed to the configured test recipient.' : 'Email suppressed by safety mode.');

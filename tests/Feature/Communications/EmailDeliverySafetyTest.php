@@ -52,3 +52,11 @@ it('preserves ordinary recipients in normal mode', function () {
     expect($email->getTo()[0]->getAddress())->toBe('customer@example.com')->and($email->getCc()[0]->getAddress())->toBe('cc@example.com')->and($email->getBcc()[0]->getAddress())->toBe('bcc@example.com');
     expect(EmailDeliveryLog::where('template_key', 'system.email_safety')->count())->toBe(0);
 });
+
+it('fails closed when the environment safety mode is misspelled', function () {
+    CommunicationSetting::current()->update(['delivery_mode' => 'normal']);
+    config(['mail.safety_mode' => 'redriect', 'mail.safety_recipient' => 'test@example.com']);
+    expect(Mail::mailer('array')->raw('body', fn ($m) => $m->to('customer@example.com')->subject('Test')))->toBeNull();
+    $audit = EmailDeliveryLog::where('template_key', 'system.email_safety')->firstOrFail();
+    expect($audit->status)->toBe('suppressed')->and($audit->context['actual_recipient'])->toBeNull();
+});

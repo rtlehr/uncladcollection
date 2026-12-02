@@ -2,6 +2,18 @@
 
 return [
     'templates' => [
+        'account.password_reset' => [
+            'name' => 'Password Reset',
+            'category' => 'Account',
+            'description' => 'Sent when a member requests a password reset.',
+            'subject' => 'Reset your {{ site_name }} password',
+            'preview_text' => 'A password reset was requested for your account.',
+            'body_html' => '<p>Hello {{ customer_name }},</p><p>A password reset was requested for your account.</p><p><a href="{{ reset_url }}">Reset my password</a></p><p>This link expires in {{ expiration_minutes }} minutes. If you did not request a password reset, no further action is required.</p>',
+            'body_text' => "Hello {{ customer_name }},\n\nReset your password: {{ reset_url }}\n\nThis link expires in {{ expiration_minutes }} minutes. If you did not request a password reset, no further action is required.",
+            'variables' => ['site_name', 'customer_name', 'customer_email', 'reset_url', 'expiration_minutes'],
+            'required_variables' => ['reset_url'],
+            'transactional' => true,
+        ],
         'account.verify_email' => [
             'name' => 'Verify Email Address',
             'category' => 'Account',
