@@ -3,6 +3,8 @@
 namespace App\Commerce\Checkout;
 
 use App\Commerce\Cart\CartEngine;
+use App\Commerce\Fulfillment\ShippingAddress;
+use App\Enums\AssetFulfillmentType;
 use App\Models\CartItem;
 use App\Models\License;
 use App\Models\Order;
@@ -128,14 +130,19 @@ final class CheckoutEngine
             }
 
             $locked->loadMissing(['items.licenseType', 'items.image', 'items.asset', 'items.assetOffering.licenseType']);
+            $digitalOnly = $locked->items->isNotEmpty()
+                && $locked->items->every(fn (OrderItem $item) => $item->grantsDigitalEntitlement() && ! $item->requiresPhysicalFulfillment());
             $locked->update([
                 'status' => Order::STATUS_PAID,
-                'fulfillment_status' => OrderFulfillmentStatus::ReadyToPackage->value,
+                'fulfillment_status' => $digitalOnly ? OrderFulfillmentStatus::Fulfilled->value : OrderFulfillmentStatus::New->value,
+                'fulfilled_at' => $digitalOnly ? ($locked->fulfilled_at ?? now()) : null,
                 'paid_at' => $locked->paid_at ?? now(),
             ]);
 
             foreach ($locked->items as $item) {
-                $this->createLicense($locked, $item);
+                if ($item->grantsDigitalEntitlement()) {
+                    $this->createLicense($locked, $item);
+                }
                 $item->update(['status' => OrderItem::STATUS_ACTIVE]);
 
                 if ($item->asset_id) {
@@ -167,7 +174,7 @@ final class CheckoutEngine
                     throw ValidationException::withMessages(['cart' => 'A cart offering no longer belongs to its asset.']);
                 }
 
-                if ($item->asset->collects_shipping_address && $item->asset->shipping_address_required && empty($item->shipping_address_snapshot)) {
+                if ($item->asset->collects_shipping_address && $item->asset->shipping_address_required && ! ShippingAddress::fromInput((array) $item->shipping_address_snapshot)->isComplete()) {
                     throw ValidationException::withMessages(['cart' => 'A mandatory shipping address is missing from one or more products.']);
                 }
             } else {
@@ -225,7 +232,8 @@ final class CheckoutEngine
             'configuration_snapshot' => $cartItem->configuration_snapshot,
             'shipping_address_snapshot' => $cartItem->shipping_address_snapshot,
             'pricing_snapshot' => $cartItem->pricing_snapshot,
-            'included_asset_files_snapshot' => $this->snapshots->includedFiles($cartItem),
+            'included_asset_files_snapshot' => $cartItem->asset?->fulfillment_type === AssetFulfillmentType::Physical
+                ? [] : $this->snapshots->includedFiles($cartItem),
             'metadata' => [
                 'cart_item_id' => $cartItem->id,
                 'snapshot_version' => CheckoutSnapshotFactory::VERSION,

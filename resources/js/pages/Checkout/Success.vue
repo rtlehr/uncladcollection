@@ -7,28 +7,28 @@ defineProps<{
 </script>
 
 <template>
-    <Head title="Payment Successful" />
+    <Head title="Checkout Complete" />
 
     <div class="mx-auto max-w-2xl p-8">
         <div class="rounded-lg border bg-card p-8 text-center">
             <h1 class="text-3xl font-semibold">
-                Payment Received
+                Checkout submitted
             </h1>
 
             <p class="mt-4 text-muted-foreground">
-                Your payment has been successfully processed.
+                Your order has been submitted. Payment confirmation may take a moment.
             </p>
 
             <p class="mt-2 text-sm text-muted-foreground">
-                Your purchase will be activated shortly.
+                View your orders for payment status, digital access and physical fulfillment updates.
             </p>
 
             <div class="mt-6">
                 <Link
-                    href="/purchases"
+                    href="/account/orders"
                     class="rounded-md border px-4 py-2 hover:bg-muted"
                 >
-                    View My Purchases
+                    View My Orders
                 </Link>
             </div>
         </div>

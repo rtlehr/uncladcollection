@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ProductImageGallery from '@/components/Assets/Public/ProductImageGallery.vue';
+import RichTextEditorV2 from '@/components/admin/RichTextEditorV2.vue';
 import ImageAiAssist from '@/components/ai/ImageAiAssist.vue';
 import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
 import { Head, router, useForm } from '@inertiajs/vue3';
@@ -41,6 +43,7 @@ import type { ConfigurationTemplateSummary } from '@/types/configurationTemplate
 
 const props = defineProps<{
     assetRecord: AdminAsset;
+    guidedProduct?: boolean;
     collections: NamedOption[];
     assetTypes: SelectOption[];
     statuses: SelectOption[];
@@ -59,6 +62,8 @@ const form = useForm({
     collection_id: props.assetRecord.collection_id ?? '' as string | number,
     title: props.assetRecord.title,
     description: props.assetRecord.description ?? '',
+    description_html: props.assetRecord.description_html ?? '',
+    product_specifications: props.assetRecord.product_specifications ?? '',
     alt_text: props.assetRecord.alt_text ?? '',
     seo_title: props.assetRecord.seo_title ?? '',
     seo_description: props.assetRecord.seo_description ?? '',
@@ -82,7 +87,23 @@ const formRevision = ref(0);
 const pendingFiles = ref<PendingAssetFile[]>([]);
 const uploadForm = useForm({ files: [] as File[], file_roles: [] as string[], file_downloadable: [] as number[] });
 const replacingId = ref<number | null>(null);
+const productImages = computed(() => (props.assetRecord.files ?? []).filter(f => f.is_active && !f.is_downloadable && f.role === 'preview' && f.preview_kind === 'image' && f.preview_url));
+const galleryUpload = useForm({ product_images: true, files: [] as File[], file_roles: [] as string[], file_downloadable: [] as number[] });
+const galleryInput = ref<HTMLInputElement | null>(null);
+function uploadProductImages() {
+    if (!galleryUpload.files.length || galleryUpload.processing) return;
+    galleryUpload.file_roles = galleryUpload.files.map(() => 'preview');
+    galleryUpload.file_downloadable = galleryUpload.files.map(() => 0);
+    galleryUpload.post(`/admin/assets/${props.assetRecord.id}/files`, { forceFormData: true, preserveScroll: true, onSuccess: () => { galleryUpload.reset(); if (galleryInput.value) galleryInput.value.value = ''; } });
+}
+
 const offeringForm = useForm({ offerings: (props.assetRecord.offerings ?? []) as AdminAssetOffering[] });
+const simplePriceAvailable = computed(() => props.guidedProduct && props.assetRecord.fulfillment_type === 'physical' && props.assetRecord.offerings?.length === 1 && props.assetRecord.offerings[0].is_active && props.assetRecord.offerings[0].price_override_cents !== null);
+const priceOffering = props.assetRecord.offerings?.[0];
+const simplePrice = useForm({ price_cents: priceOffering?.price_override_cents ?? priceOffering?.price_cents ?? 0 });
+function saveSimplePrice(): void {
+    simplePrice.patch(`/admin/assets/${props.assetRecord.id}/product-price`, { preserveScroll: true });
+}
 const configurationForm = useForm({ configurations: (props.assetRecord.configurations ?? []) as AdminAssetConfigurationGroup[] });
 const relationshipForm = useForm({
     relationships: (
@@ -205,19 +226,19 @@ const adminSections = computed(() => [
         id: 'asset-overview',
         title: 'Overview',
         description: 'Asset health and core details.',
-        errorKeys: ['title', 'photographer', 'description', 'asset_type', 'status'],
+        errorKeys: ['title', 'photographer', 'description', 'description_html', 'product_specifications', 'asset_type', 'status'],
         dirty: form.isDirty,
     },
     {
         id: 'asset-presentation',
-        title: 'Presentation',
+        title: props.guidedProduct ? 'Product images' : 'Presentation',
         description: 'Marketplace image and public preview.',
         errorKeys: ['marketplace_image'],
         dirty: presentationForm.isDirty || Boolean(presentationForm.marketplace_image),
     },
     {
         id: 'asset-files',
-        title: 'Files',
+        title: props.guidedProduct ? 'Media and downloads' : 'Files',
         description: 'Preview, reorder, replace, and upload files.',
         errorKeys: ['files'],
         badge: props.assetRecord.active_files_count,
@@ -233,7 +254,7 @@ const adminSections = computed(() => [
     },
     {
         id: 'asset-configuration',
-        title: 'Configuration',
+        title: props.guidedProduct ? 'Product options' : 'Configuration',
         description: 'Customer-selectable options.',
         errorKeys: ['configurations'],
         badge: configurationForm.configurations.length,
@@ -241,13 +262,13 @@ const adminSections = computed(() => [
     },
     {
         id: 'asset-offerings',
-        title: 'License Offerings',
+        title: props.guidedProduct ? 'Pricing and purchase options' : 'License Offerings',
         description: 'Pricing, licenses, and included files.',
         errorKeys: ['offerings'],
         badge: offeringForm.offerings.length,
-        dirty: offeringForm.isDirty,
+        dirty: offeringForm.isDirty || simplePrice.isDirty,
     },
-]);
+].filter(section => !props.guidedProduct || section.id !== 'asset-relationships'));
 
 function updateAsset() {
     form.transform((data) => ({ ...data, collection_id: data.collection_id === '' ? null : data.collection_id }))
@@ -290,6 +311,8 @@ function saveFile(file: AdminAssetFile) {
         is_active: file.is_active,
         primary_preview: file.is_primary_preview,
         poster: file.is_poster,
+        caption: file.caption ?? null,
+        alt_text: file.alt_text ?? null,
     }, { preserveScroll: true });
 }
 
@@ -398,8 +421,13 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
             @view-public-page="viewPublicPage"
         />
 
+        <div class="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+            <span class="text-sm font-medium">{{ guidedProduct ? 'Product editing' : 'Advanced asset editing' }}</span>
+            <Button type="button" variant="outline" @click="router.visit(`/admin/assets/${assetRecord.id}/${guidedProduct ? 'edit' : 'product-edit'}`)">{{ guidedProduct ? 'Advanced Asset Editor' : 'Simplified Product Editor' }}</Button>
+            <span v-if="guidedProduct" class="text-xs text-muted-foreground">Save each section separately. Review files, options and pricing before publishing.</span>
+        </div>
         <AssetAiAssistant
-            v-if="featureEnabled('ai_image_analysis')"
+            v-if="!guidedProduct && featureEnabled('ai_image_analysis')"
             :asset-id="assetRecord.id"
             :enabled="assetRecord.ai_assistant_enabled ?? false"
             :current="assetRecord"
@@ -409,19 +437,21 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
             @applied="applyAiSuggestionsToForm"
         />
 
-        <AdminSectionNavigator :sections="adminSections" :errors="{ ...form.errors, ...presentationForm.errors, ...relationshipForm.errors, ...configurationForm.errors, ...offeringForm.errors, ...uploadForm.errors }" label="Asset sections" storage-key="admin.assets.edit.workspace" v-slot="{ activeSection }">
+        <AdminSectionNavigator :sections="adminSections" :errors="{ ...form.errors, ...presentationForm.errors, ...relationshipForm.errors, ...configurationForm.errors, ...offeringForm.errors, ...simplePrice.errors, ...uploadForm.errors }" label="Asset sections" :storage-key="guidedProduct ? 'admin.products.edit.workspace' : 'admin.assets.edit.workspace'" v-slot="{ activeSection }">
         <div v-show="activeSection === 'asset-overview'" id="asset-overview" class="space-y-6">
             <AssetHealthCard :health="assetRecord.health" />
 
         <form class="space-y-6" @submit.prevent="updateAsset">
             <div class="grid gap-6 xl:grid-cols-2">
-                <FormSection title="Asset Details" description="Customer-facing information and classification.">
+                <FormSection :title="guidedProduct ? 'Product details' : 'Asset Details'" description="Customer-facing information and classification.">
                     <div :key="formRevision" class="grid gap-4 md:grid-cols-2">
                         <FormField v-model:ai-text="form.title" ai-field="Marketplace asset or product title" :ai-max-length="255" ai-single-line :ai-disabled="form.processing" label="Title" for-id="title" :error="form.errors.title"><Input id="title" v-model="form.title" /></FormField>
                         <FormField label="Creator" for-id="photographer"><Input id="photographer" v-model="form.photographer" /></FormField>
-                        <FormField v-model:ai-text="form.description" ai-field="Marketplace asset or product description and selling points" :ai-max-length="12000" :ai-disabled="form.processing" class="md:col-span-2" label="Description" for-id="description"><textarea id="description" v-model="form.description" rows="5" class="w-full rounded-md border bg-background px-3 py-2 text-sm"></textarea></FormField>
+                        <FormField v-model:ai-text="form.description" ai-field="Marketplace asset or product description and selling points" :ai-max-length="12000" :ai-disabled="form.processing" class="md:col-span-2" label="Short description" for-id="description"><textarea id="description" v-model="form.description" rows="5" class="w-full rounded-md border bg-background px-3 py-2 text-sm"></textarea></FormField>
                         <FormField v-model:ai-text="form.alt_text" ai-field="Marketplace image alternative text from supplied facts" :ai-max-length="1000" ai-single-line :ai-disabled="form.processing" class="md:col-span-2" label="Alternative Text" for-id="alt_text" :error="form.errors.alt_text"><textarea id="alt_text" v-model="form.alt_text" rows="3" class="w-full rounded-md border bg-background px-3 py-2 text-sm"></textarea></FormField>
                         <FormField v-model:ai-text="form.seo_title" ai-field="Marketplace SEO title" :ai-max-length="255" ai-single-line :ai-disabled="form.processing" label="SEO Title" for-id="seo_title" :error="form.errors.seo_title"><Input id="seo_title" v-model="form.seo_title" /></FormField>
+                        <div class="space-y-2 md:col-span-2"><h3 class="font-medium">Detailed product description</h3><RichTextEditorV2 v-model="form.description_html" email-mode product-mode ai-assist ai-field="Product description" :ai-max-length="12000" :ai-disabled="form.processing" /><p v-if="form.errors.description_html" class="text-sm text-destructive">{{ form.errors.description_html }}</p></div>
+                        <FormField class="md:col-span-2" label="Product specifications" for-id="product-specifications" :error="form.errors.product_specifications"><textarea id="product-specifications" v-model="form.product_specifications" rows="4" placeholder="Material: Cotton&#10;Care: Machine wash cold" class="w-full rounded border bg-background p-2" /></FormField>
                         <FormField v-model:ai-text="form.seo_description" ai-field="Marketplace SEO description" :ai-max-length="1000" :ai-disabled="form.processing" label="SEO Description" for-id="seo_description" :error="form.errors.seo_description"><textarea id="seo_description" v-model="form.seo_description" rows="3" class="w-full rounded-md border bg-background px-3 py-2 text-sm"></textarea></FormField>
                         <div class="md:col-span-2"><ImageAiAssist image="" context="Marketplace product photography" prompt-only /></div>
                         <FormField class="md:col-span-2" label="Keywords" for-id="keywords" :error="form.errors.tag_names"><CreatableTagInput :key="`keywords-${form.tag_names.join('|')}`" v-model="form.tag_names" :options="imageTags" /></FormField>
@@ -445,7 +475,7 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
                     </div>
                 </FormSection>
             </div>
-            <FormActions submit-label="Save Asset" :processing="form.processing" @cancel="router.visit('/admin/assets')" />
+            <FormActions :submit-label="guidedProduct ? 'Save Product' : 'Save Asset'" :processing="form.processing" @cancel="router.visit('/admin/assets')" />
         </form>
         </div>
 
@@ -456,6 +486,18 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
             title="Asset Presentation"
             description="Control the dedicated marketplace-card image independently from the full asset preview."
         >
+            <div v-if="guidedProduct" class="mb-6 space-y-4 rounded-lg border p-4">
+                <h3 class="font-semibold">Customer product gallery</h3>
+                <ProductImageGallery :files="productImages" :title="assetRecord.title" :primary-id="assetRecord.primary_preview_file_id" />
+                <p v-if="!productImages.length" class="text-sm text-muted-foreground">Upload product photos to show a dedicated product gallery.</p>
+                <form class="space-y-3" @submit.prevent="uploadProductImages">
+                    <label class="block text-sm font-medium" for="product-gallery-upload">Add product photos (JPG, PNG or WebP)</label>
+                    <input id="product-gallery-upload" ref="galleryInput" type="file" multiple accept="image/jpeg,image/png,image/webp" :disabled="galleryUpload.processing" @change="galleryUpload.files = Array.from(($event.target as HTMLInputElement).files ?? [])" />
+                    <p class="text-xs text-muted-foreground">These photos are not included as downloads. Use Media and downloads to reorder photos, select the primary preview, or edit captions and alt text.</p>
+                    <p v-for="(message, key) in galleryUpload.errors" :key="key" role="alert" class="text-sm text-destructive">{{ message }}</p>
+                    <Button type="submit" :disabled="!galleryUpload.files.length || galleryUpload.processing">{{ galleryUpload.processing ? 'Uploading…' : 'Upload product photos' }}</Button>
+                </form>
+            </div>
             <form class="space-y-5" @submit.prevent="saveMarketplaceImage">
                 <AssetMarketplaceImageEditor
                     v-model:source-key="marketplaceSourceKey"
@@ -595,8 +637,16 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
             </form>
         </FormSection>
 
-        <FormSection v-if="featureEnabled('asset_licensing')" v-show="activeSection === 'asset-offerings'" id="asset-offerings" class="scroll-mt-24" title="License Offerings" description="Build customer packages, compare coverage, and review exactly what each license delivers.">
-            <form class="space-y-6" @submit.prevent="saveOfferings">
+        <FormSection v-if="guidedProduct || featureEnabled('asset_licensing')" v-show="activeSection === 'asset-offerings'" id="asset-offerings" class="scroll-mt-24" :title="guidedProduct ? 'Pricing and purchase options' : 'License Offerings'" description="Configure prices, purchase options and included files.">
+            <form v-if="simplePriceAvailable" class="space-y-4" @submit.prevent="saveSimplePrice">
+                <label class="block text-sm font-medium">Selling price ({{ priceOffering?.currency }})
+                    <input type="number" min="0.01" max="999999.99" step="0.01" required class="mt-1 block w-full max-w-xs rounded-md border bg-background p-2" :value="simplePrice.price_cents / 100" @input="simplePrice.price_cents = Math.round(Number(($event.target as HTMLInputElement).value) * 100)" />
+                </label>
+                <p v-if="simplePrice.errors.price_cents" class="text-sm text-destructive">{{ simplePrice.errors.price_cents }}</p>
+                <p class="text-sm text-muted-foreground">Updates the base selling price only. Quantity discounts and option adjustments are unchanged. Use the advanced editor to manage those settings.</p>
+                <Button type="submit" :disabled="simplePrice.processing">Save price</Button>
+            </form>
+            <form v-else class="space-y-6" @submit.prevent="saveOfferings">
                 <AssetOfferingMatrix
                     :files="assetRecord.files ?? []"
                     :offerings="offeringForm.offerings"

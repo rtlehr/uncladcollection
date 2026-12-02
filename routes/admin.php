@@ -468,6 +468,13 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
             ->middleware('permission:manage_images')
             ->name('assets.offerings.update');
 
+        Route::get('/assets/product-wizard', [AssetController::class, 'productWizard'])->middleware('permission:manage_images')->name('assets.product-wizard');
+        Route::post('/assets/product-wizard', [AssetController::class, 'storeProduct'])->middleware('permission:manage_images')->name('assets.product-wizard.store');
+
+        Route::get('/assets/{asset}/product-edit', [AssetController::class, 'editProduct'])->middleware('permission:manage_images')->name('assets.product-edit');
+        Route::patch('/assets/{asset}/product-price', [AssetController::class, 'updateProductPrice'])->middleware('permission:manage_images')->name('assets.product-price');
+        Route::post('/assets/{asset}/duplicate-product', [AssetController::class, 'duplicateProduct'])->middleware('permission:manage_images')->name('assets.duplicate-product');
+
         Route::resource('assets', AssetController::class)
             ->except(['show'])
             ->middleware('permission:manage_images');

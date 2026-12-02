@@ -54,7 +54,7 @@ import CmsImageField from '@/components/admin/cms/CmsImageField.vue';
 import { Button } from '@/components/ui/button';
 import type { UploadedBlogArticleImage } from '@/lib/blogArticleImageUpload';
 
-const props = defineProps<{ modelValue: string; cms?: boolean; emailMode?: boolean; canUseAssetLibrary?: boolean; aiAssist?: boolean; aiField?: string; aiMaxLength?: number; aiDisabled?: boolean }>();
+const props = defineProps<{ modelValue: string; cms?: boolean; emailMode?: boolean; productMode?: boolean; canUseAssetLibrary?: boolean; aiAssist?: boolean; aiField?: string; aiMaxLength?: number; aiDisabled?: boolean }>();
 
 const emit = defineEmits<{
     'update:modelValue': [value: string];
@@ -410,7 +410,7 @@ const editor = useEditor({
                 linkOnPaste: false,
                 HTMLAttributes: { target: null, rel: null, class: null },
                 // Email links often contain a complete URL placeholder rather than a literal URL.
-                isAllowedUri: (url: string, context: { defaultValidate: (value: string) => boolean }) => isTemplateUrl(url) || context.defaultValidate(url),
+                isAllowedUri: (url: string, context: { defaultValidate: (value: string) => boolean }) => (!props.productMode && isTemplateUrl(url)) || context.defaultValidate(url),
             } : {}),
         }),
         TextAlign.configure({
@@ -422,7 +422,7 @@ const editor = useEditor({
             class: `blog-content prose prose-neutral dark:prose-invert max-w-none ${props.emailMode ? 'min-h-[288px] px-4 py-4' : 'min-h-[520px] px-8 py-8'} rounded-b-md bg-background text-base leading-7 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset`,
             role: 'textbox',
             'aria-multiline': 'true',
-            'aria-label': props.emailMode ? 'Email HTML body editor' : 'Blog post content editor',
+            'aria-label': props.productMode ? 'Product description editor' : props.emailMode ? 'Email HTML body editor' : 'Blog post content editor',
         },
 
         handleClickOn(view, pos, node) {
@@ -556,7 +556,7 @@ return;
 }
 
     const previousUrl = editor.value.getAttributes('link').href;
-    const url = window.prompt(props.emailMode ? 'Enter URL or a URL variable, e.g. {{ account_url }}' : 'Enter URL', previousUrl || 'https://');
+    const url = window.prompt(props.emailMode && !props.productMode ? 'Enter URL or a URL variable, e.g. {{ account_url }}' : 'Enter URL', previousUrl || 'https://');
 
     if (url === null) {
 return;
@@ -1101,13 +1101,13 @@ function insertEditedLibraryImage(
             <span v-else-if="!aiTarget" class="text-xs text-muted-foreground">Select a continuous passage with the same formatting to use AI.</span>
             <p v-if="aiError" role="alert" class="text-sm text-destructive">{{ aiError }}</p>
         </div>
-        <label v-if="codeView" :for="emailMode ? 'email-html-source' : 'blog-html-source'" class="sr-only">{{ emailMode ? 'Email HTML source' : 'Blog post HTML source' }}</label>
+        <label v-if="codeView" :for="productMode ? 'product-html-source' : emailMode ? 'email-html-source' : 'blog-html-source'" class="sr-only">{{ productMode ? 'Product description HTML source' : emailMode ? 'Email HTML source' : 'Blog post HTML source' }}</label>
 
         <textarea
             v-if="codeView"
             ref="sourceTextarea"
-            :id="emailMode ? 'email-html-source' : 'blog-html-source'"
-            :aria-label="emailMode ? 'Email HTML source' : 'Blog post HTML source'"
+            :id="productMode ? 'product-html-source' : emailMode ? 'email-html-source' : 'blog-html-source'"
+            :aria-label="productMode ? 'Product description HTML source' : emailMode ? 'Email HTML source' : 'Blog post HTML source'"
             :value="htmlCode"
             :class="emailMode ? 'min-h-[288px]' : 'min-h-[520px]'"
             class="w-full border-0 bg-background px-6 py-6 font-mono text-sm focus:outline-none"

@@ -90,7 +90,8 @@ class AccountOrderController extends Controller
         foreach ($order->fulfillmentEvents as $event) {
             $events->push([
                 'label' => str($event->status)->replace('_', ' ')->title()->toString(),
-                'detail' => $event->note ?: 'Fulfillment status updated.',
+                // Legacy event notes have no explicit public visibility flag.
+                'detail' => 'Fulfillment status updated.',
                 'occurred_at' => $event->created_at,
             ]);
         }

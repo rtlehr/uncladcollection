@@ -339,6 +339,10 @@ return FileImage;
                                 </div>
                             </div>
 
+                            <div v-if="file.preview_kind === 'image'" class="mt-3 grid gap-3 sm:grid-cols-2">
+                                <label class="text-sm">Image caption<input v-model="file.caption" maxlength="500" placeholder="Optional customer-facing caption" class="mt-1 w-full rounded border bg-background p-2" /></label>
+                                <label class="text-sm">Image alt text<input v-model="file.alt_text" maxlength="500" placeholder="Describe the image for accessibility" class="mt-1 w-full rounded border bg-background p-2" /></label>
+                            </div>
                             <div class="mt-4 grid gap-3 lg:grid-cols-[minmax(180px,260px)_minmax(0,1fr)_auto] lg:items-end">
                                 <label class="text-sm">
                                     <span class="mb-1 block text-muted-foreground">File role</span>

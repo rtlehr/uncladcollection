@@ -113,6 +113,8 @@ class AssetService
                 'sort_order' => $existing->sort_order,
                 'is_downloadable' => $existing->is_downloadable,
                 'metadata' => $metadata,
+                'caption' => $existing->caption,
+                'alt_text' => $existing->alt_text,
             ],
         );
 

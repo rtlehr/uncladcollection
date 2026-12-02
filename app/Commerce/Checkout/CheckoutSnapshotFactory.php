@@ -20,6 +20,7 @@ final class CheckoutSnapshotFactory
             $items[] = [
                 'cart_item_id' => $cartItem->id,
                 'kind' => $cartItem->asset_id ? 'asset' : 'legacy_image',
+                'fulfillment_type' => $cartItem->asset?->fulfillment_type?->value ?? 'digital',
                 'asset_id' => $cartItem->asset_id,
                 'asset_offering_id' => $cartItem->asset_offering_id,
                 'image_id' => $cartItem->image_id,
@@ -70,6 +71,7 @@ final class CheckoutSnapshotFactory
         return [
             'version' => self::VERSION,
             'order_item_id' => $item->id,
+            'fulfillment_type' => $item->fulfillment_type,
             'asset_id' => $item->asset_id,
             'asset_offering_id' => $item->asset_offering_id,
             'image_id' => $item->image_id,

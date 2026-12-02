@@ -59,6 +59,8 @@ class AssetMediaPresentationService
             'role_label' => str($file->role->value)->replace('_', ' ')->title()->toString(),
             'media_type' => $file->media_type->value,
             'original_filename' => $file->original_filename,
+            'caption' => $file->caption,
+            'alt_text' => $file->alt_text,
             'extension' => strtoupper($file->extension),
             'mime_type' => $file->mime_type,
             'size_bytes' => $file->size_bytes,

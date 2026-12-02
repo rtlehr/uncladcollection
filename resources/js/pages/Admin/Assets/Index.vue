@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import { CircleCheck, CircleAlert } from '@lucide/vue';
 import { ref } from 'vue';
 
@@ -45,6 +45,23 @@ function createAsset(): void {
 function editAsset(assetId: number): void {
     router.visit(`/admin/assets/${assetId}/edit`);
 }
+const duplicateSource = ref<AdminAsset | null>(null);
+const duplicateForm = useForm({ title: '', description: true, classification: true, keywords: true, previews: true, deliverables: true, pricing: true, configuration: true });
+const copyOptions = [
+    { key: 'description', label: 'Description' }, { key: 'classification', label: 'Collection and categories' },
+    { key: 'keywords', label: 'Keywords and tags' }, { key: 'previews', label: 'Preview and presentation files' },
+    { key: 'deliverables', label: 'Downloadable files' }, { key: 'pricing', label: 'Pricing, offerings and quantity tiers' },
+    { key: 'configuration', label: 'Product options and pricing rules' },
+] as const;
+function openDuplicate(asset: AdminAsset): void {
+    duplicateForm.reset(); duplicateForm.clearErrors();
+    duplicateForm.title = asset.title.slice(0, 248) + ' - Copy';
+    duplicateSource.value = asset;
+}
+function duplicateProduct(): void {
+    if (!duplicateSource.value) return;
+    duplicateForm.post(`/admin/assets/${duplicateSource.value.id}/duplicate-product`, { onSuccess: () => { duplicateSource.value = null; } });
+}
 </script>
 
 <template>
@@ -53,7 +70,7 @@ function editAsset(assetId: number): void {
     <div class="space-y-6 p-6">
         <PageHeader
             title="Assets"
-            description="Manage multi-file digital assets and their processing state."
+            description="Manage digital, physical and hybrid products and their processing state."
         />
 
         <div class="flex flex-wrap gap-3 rounded-xl border p-4">
@@ -104,16 +121,27 @@ function editAsset(assetId: number): void {
                 Search
             </Button>
 
+            <Button type="button" class="ml-auto" @click="router.visit('/admin/assets/product-wizard')">Create Product</Button>
             <Button
                 type="button"
-                class="ml-auto"
+                variant="outline"
                 @click="createAsset"
             >
-                Create Asset
+                Advanced Asset Editor
             </Button>
         </div>
 
-        <div class="overflow-hidden rounded-xl border">
+        <form v-if="duplicateSource" class="space-y-4 rounded-xl border p-4" @submit.prevent="duplicateProduct">
+            <h2 class="text-lg font-semibold">Duplicate {{ duplicateSource.title }}</h2>
+            <label class="block text-sm">New product name <input v-model="duplicateForm.title" maxlength="255" required class="mt-1 block w-full rounded-md border bg-background p-2" /></label>
+            <p v-for="(error, key) in duplicateForm.errors" :key="key" class="text-sm text-destructive">{{ error }}</p>
+            <div class="grid gap-3 md:grid-cols-2">
+                <label v-for="option in copyOptions" :key="option.key" class="flex gap-2 text-sm"><input v-model="duplicateForm[option.key]" type="checkbox" />{{ option.label }}</label>
+            </div>
+            <p class="text-sm text-muted-foreground">Delivery type and shipping requirements are retained. Files are copied independently. Orders, sales, licenses and customer history are never copied. The copy is an inactive draft.</p>
+            <div class="flex gap-2"><Button type="submit" :disabled="duplicateForm.processing">{{ duplicateForm.processing ? 'Copying…' : 'Create draft copy' }}</Button><Button type="button" variant="outline" :disabled="duplicateForm.processing" @click="duplicateSource = null">Cancel</Button></div>
+        </form>
+        <div class="overflow-x-auto rounded-xl border">
             <table class="w-full text-sm">
                 <thead class="bg-muted/50 text-left">
                     <tr>
@@ -170,14 +198,18 @@ function editAsset(assetId: number): void {
                         </td>
 
                         <td class="p-3 text-right">
+                            <div class="flex flex-wrap justify-end gap-2">
+                            <Button type="button" size="sm" @click="router.visit(`/admin/assets/${asset.id}/product-edit`)">Edit Product</Button>
+                            <Button type="button" size="sm" variant="outline" @click="openDuplicate(asset)">Duplicate</Button>
                             <Button
                                 type="button"
                                 size="sm"
                                 variant="outline"
                                 @click="editAsset(asset.id)"
                             >
-                                Edit
+                                Advanced
                             </Button>
+                            </div>
                         </td>
                     </tr>
 

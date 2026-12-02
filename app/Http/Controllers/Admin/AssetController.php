@@ -71,16 +71,71 @@ class AssetController extends Controller
         return Inertia::render('Admin/Assets/Create', $this->formOptions());
     }
 
+    public function productWizard(): Response
+    {
+        return Inertia::render('Admin/Assets/ProductWizard', [
+            ...$this->formOptions(),
+            'licenseTypes' => LicenseType::query()->where('is_active', true)
+                ->where('slug', '!=', 'physical-product-purchase')->orderBy('name')->get(['id', 'name', 'currency']),
+        ]);
+    }
+
+    public function storeProduct(Request $request, AssetService $assetService, ConfigurationManager $configurationService, AssetPresentationService $presentationService, AssetTagService $tagService): RedirectResponse
+    {
+        $data = $request->validate([
+            'fulfillment_type' => ['required', Rule::enum(AssetFulfillmentType::class)],
+            'price_cents' => ['required', 'integer', 'min:1', 'max:99999999'],
+            'license_type_id' => ['nullable', 'required_unless:fulfillment_type,physical', Rule::exists('license_types', 'id')->where('is_active', true)->where('slug', '!=', 'physical-product-purchase')],
+            'files' => ['required', 'array', 'list', 'min:1', 'max:25'],
+            'preview_count' => ['nullable', 'integer', 'min:1', 'max:25'],
+            'files.0' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.config('asset-media.max_upload_kilobytes', 512000)],
+            'files.*' => ['required', 'file', 'max:'.config('asset-media.max_upload_kilobytes', 512000)],
+        ]);
+        $physical = $data['fulfillment_type'] === AssetFulfillmentType::Physical->value;
+        $ships = $data['fulfillment_type'] !== AssetFulfillmentType::Digital->value;
+        $count = count($request->file('files'));
+        $previewCount = (int) ($data['preview_count'] ?? 1);
+        if ($previewCount > $count || ($physical && $count !== $previewCount) || (! $physical && $count <= $previewCount)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['files' => $physical ? 'Upload product previews only; physical products do not include downloads.' : 'Upload a preview and at least one digital deliverable.']);
+        }
+        foreach (array_slice($request->file('files'), 0, $previewCount) as $index => $previewFile) {
+            \Illuminate\Support\Facades\Validator::make(['files' => [$index => $previewFile]], [
+                'files.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp'],
+            ])->validate();
+        }
+        // Never publish a wizard upload before the administrator reviews processing and pricing.
+        $request->merge([
+            'status' => AssetStatus::Draft->value, 'sort_order' => 0, 'is_active' => true,
+            'is_featured' => false, 'is_ai_generated' => false,
+            'asset_type' => $ships ? AssetType::Product->value : $request->input('asset_type', AssetType::MixedMedia->value),
+            'collects_shipping_address' => $ships, 'shipping_address_required' => $ships,
+            'file_roles' => array_merge(array_fill(0, $previewCount, 'preview'), array_fill(0, $count - $previewCount, 'supplemental')),
+            'file_downloadable' => array_merge(array_fill(0, $previewCount, false), array_fill(0, $count - $previewCount, true)),
+            'primary_preview_index' => 0, 'poster_index' => null,
+        ]);
+        foreach ($request->file('files') as $file) {
+            app(\App\Services\AssetValidationService::class)->validate($file);
+        }
+        return $this->persistAsset($request, $assetService, $configurationService, $presentationService, $tagService, $data);
+    }
+
     public function store(Request $request, AssetService $assetService, ConfigurationManager $configurationService, AssetPresentationService $presentationService, AssetTagService $tagService): RedirectResponse
+    {
+        return $this->persistAsset($request, $assetService, $configurationService, $presentationService, $tagService);
+    }
+
+    private function persistAsset(Request $request, AssetService $assetService, ConfigurationManager $configurationService, AssetPresentationService $presentationService, AssetTagService $tagService, ?array $product = null): RedirectResponse
     {
         $validated = $this->validateAsset($request, requireFiles: true);
 
-        $asset = DB::transaction(function () use ($request, $validated, $assetService, $configurationService, $presentationService, $tagService): Asset {
+        $asset = DB::transaction(function () use ($request, $validated, $assetService, $configurationService, $presentationService, $tagService, $product): Asset {
             $asset = $assetService->create([
                 'collection_id' => $validated['collection_id'] ?? null,
                 'title' => $validated['title'],
                 'slug' => $this->uniqueSlug($validated['title']),
                 'description' => $validated['description'] ?? null,
+                'description_html' => app(\App\Services\ProductPresentationService::class)->sanitize($validated['description_html'] ?? null),
+                'product_specifications' => $validated['product_specifications'] ?? null,
                 'asset_type' => $validated['asset_type'],
                 'status' => $validated['status'],
                 'photographer' => $validated['photographer'] ?? null,
@@ -134,14 +189,62 @@ class AssetController extends Controller
             $configurationService->saveMany($asset, $validated['configurations'] ?? []);
             $tagService->syncNames($asset, $validated['tag_names'] ?? []);
 
+            if ($product !== null) {
+                $physical = $product['fulfillment_type'] === AssetFulfillmentType::Physical->value;
+                $license = $physical ? LicenseType::firstOrCreate(['slug' => 'physical-product-purchase'], [
+                    'name' => 'Physical product purchase', 'description' => 'Internal purchase configuration; no digital rights granted.',
+                    'price_cents' => 0, 'currency' => 'USD', 'is_active' => true, 'sort_order' => 990,
+                ]) : LicenseType::query()->where('is_active', true)->findOrFail($product['license_type_id']);
+                if (! $license->is_active) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['license_type_id' => 'The purchase configuration is inactive.']);
+                }
+                app(AssetOfferingService::class)->saveMany($asset, [[
+                    'license_type_id' => $license->id, 'name' => $physical ? 'Purchase' : $license->name,
+                    'image_units' => 0, 'video_units' => 0, 'price_cents' => $product['price_cents'],
+                    'price_override_cents' => $product['price_cents'], 'currency' => $license->currency,
+                    'download_limit' => $physical ? null : $license->download_limit,
+                    'expires_after_days' => $physical ? null : $license->expires_after_days,
+                    'include_all_active_files' => false, 'is_active' => true,
+                    'file_ids' => $physical ? [] : collect($uploadedAssetFiles)->filter(fn (AssetFile $file) => $file->is_downloadable)->pluck('id')->all(),
+                ]]);
+            }
+
             return $asset;
         });
 
-        return redirect()->route('admin.assets.edit', $asset)
-            ->with('success', 'Asset created and files uploaded successfully.');
+        return redirect()->route($product === null ? 'admin.assets.edit' : 'admin.assets.product-edit', $asset)
+            ->with('success', $product === null ? 'Asset created and files uploaded successfully.' : 'Product draft created. Review file processing, pricing and options before publishing.');
     }
 
-    public function edit(Asset $asset): Response
+    public function duplicateProduct(Request $request, Asset $asset, \App\Services\ProductDuplicationService $service): RedirectResponse
+    {
+        $data = $request->validate(['title' => ['required', 'string', 'max:255'], ...array_fill_keys(['description', 'classification', 'keywords', 'previews', 'deliverables', 'pricing', 'configuration'], ['required', 'boolean'])]);
+        $copy = $service->duplicate($asset, $data['title'], $data);
+        return redirect()->route('admin.assets.product-edit', $copy)->with('success', 'Product copied as an inactive draft. Review files and pricing before publishing.');
+    }
+
+    public function updateProductPrice(Request $request, Asset $asset): RedirectResponse
+    {
+        $data = $request->validate(['price_cents' => ['required', 'integer', 'min:1', 'max:99999999']]);
+        DB::transaction(function () use ($asset, $data): void {
+            $asset = Asset::query()->lockForUpdate()->findOrFail($asset->id);
+            $offerings = $asset->offerings()->lockForUpdate()->get();
+            if ($asset->fulfillment_type !== AssetFulfillmentType::Physical || $offerings->count() !== 1 || ! $offerings->first()->is_active || $offerings->first()->price_override_cents === null) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['price_cents' => 'Use advanced pricing for this product.']);
+            }
+            $offerings->first()->update(['price_override_cents' => $data['price_cents']]);
+        });
+        app(\App\Services\DiscoveryCacheService::class)->invalidate();
+        app(\App\Services\AssetSearchDocumentService::class)->rebuild($asset->fresh());
+        return back()->with('success', 'Product price updated.');
+    }
+
+    public function editProduct(Asset $asset): Response
+    {
+        return $this->edit($asset, true);
+    }
+
+    public function edit(Asset $asset, bool $guided = false): Response
     {
         $asset->load([
             'activeFiles',
@@ -160,6 +263,7 @@ class AssetController extends Controller
         return Inertia::render('Admin/Assets/Edit', [
             ...$this->formOptions(),
             'assetRecord' => $this->formatAsset($asset, detailed: true),
+            'guidedProduct' => $guided,
             'licenseTypes' => LicenseType::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'description', 'price_cents', 'image_unit_price_cents', 'video_unit_price_cents', 'minimum_price_cents', 'currency', 'download_limit', 'expires_after_days']),
         ]);
     }
@@ -173,6 +277,8 @@ class AssetController extends Controller
             'title' => $validated['title'],
             'slug' => $this->uniqueSlug($validated['title'], $asset->id),
             'description' => $validated['description'] ?? null,
+            ...($request->exists('description_html') ? ['description_html' => app(\App\Services\ProductPresentationService::class)->sanitize($validated['description_html'] ?? null)] : []),
+            ...($request->exists('product_specifications') ? ['product_specifications' => $validated['product_specifications'] ?? null] : []),
             'alt_text' => $validated['alt_text'] ?? null,
             'seo_title' => $validated['seo_title'] ?? null,
             'seo_description' => $validated['seo_description'] ?? null,
@@ -200,6 +306,7 @@ class AssetController extends Controller
     public function addFiles(Request $request, Asset $asset, AssetService $assetService): RedirectResponse
     {
         $validated = $request->validate([
+            'product_images' => ['sometimes', 'boolean'],
             'files' => ['required', 'array', 'min:1', 'max:25'],
             'files.*' => ['required', 'file', 'max:'.config('asset-media.max_upload_kilobytes', 512000)],
             'file_roles' => ['required', 'array', 'size:'.count($request->file('files', []))],
@@ -208,14 +315,18 @@ class AssetController extends Controller
             'file_downloadable.*' => ['nullable', 'boolean'],
         ]);
 
+        if ($request->boolean('product_images')) {
+            $request->validate(['files.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp']]);
+        }
+
         foreach ($request->file('files', []) as $index => $file) {
             $assetService->addFile(
                 $asset,
                 $file,
-                AssetFileRole::from($validated['file_roles'][$index]),
+                $request->boolean('product_images') ? AssetFileRole::Preview : AssetFileRole::from($validated['file_roles'][$index]),
                 attributes: [
                     'sort_order' => ((int) $asset->files()->max('sort_order')) + (($index + 1) * 10),
-                    'is_downloadable' => (bool) ($validated['file_downloadable'][$index] ?? true),
+                    'is_downloadable' => ! $request->boolean('product_images') && (bool) ($validated['file_downloadable'][$index] ?? true),
                 ],
             );
         }
@@ -233,10 +344,13 @@ class AssetController extends Controller
             'is_active' => ['boolean'],
             'primary_preview' => ['boolean'],
             'poster' => ['boolean'],
+            'caption' => ['nullable', 'string', 'max:500'],
+            'alt_text' => ['nullable', 'string', 'max:500'],
         ]);
 
         $assetFile->update([
             'role' => $validated['role'],
+            ...array_intersect_key($validated, array_flip(['caption', 'alt_text'])),
             'is_downloadable' => $request->boolean('is_downloadable'),
             'is_active' => $request->boolean('is_active'),
         ]);
@@ -464,6 +578,8 @@ class AssetController extends Controller
             'collection_id' => ['nullable', 'exists:collections,id'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
+            'description_html' => ['nullable', 'string', 'max:30000'],
+            'product_specifications' => ['nullable', 'string', 'max:10000'],
             'alt_text' => ['nullable', 'string', 'max:1000'],
             'seo_title' => ['nullable', 'string', 'max:255'],
             'seo_description' => ['nullable', 'string', 'max:1000'],
@@ -617,6 +733,8 @@ class AssetController extends Controller
             'title' => $asset->title,
             'slug' => $asset->slug,
             'description' => $asset->description,
+            'description_html' => $asset->description_html,
+            'product_specifications' => $asset->product_specifications,
             'alt_text' => $asset->alt_text,
             'seo_title' => $asset->seo_title,
             'seo_description' => $asset->seo_description,
@@ -684,6 +802,8 @@ class AssetController extends Controller
                 'role' => $file->role->value,
                 'media_type' => $file->media_type->value,
                 'original_filename' => $file->original_filename,
+                'caption' => $file->caption,
+                'alt_text' => $file->alt_text,
                 'extension' => $file->extension,
                 'mime_type' => $file->mime_type,
                 'size_bytes' => $file->size_bytes,
@@ -782,7 +902,7 @@ class AssetController extends Controller
         $base = Str::slug($title) ?: Str::uuid()->toString();
         $slug = $base;
         $counter = 2;
-        while (Asset::query()->where('slug', $slug)->when($ignoreId, fn ($query) => $query->whereKeyNot($ignoreId))->exists()) {
+        while (Asset::withTrashed()->where('slug', $slug)->when($ignoreId, fn ($query) => $query->whereKeyNot($ignoreId))->exists()) {
             $slug = "{$base}-{$counter}";
             $counter++;
         }

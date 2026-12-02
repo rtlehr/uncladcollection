@@ -1,6 +1,8 @@
 export type MediaPreviewKind = 'image' | 'video' | 'document' | 'unavailable';
 
 export interface MediaPresentationFile {
+    caption?: string | null;
+    alt_text?: string | null;
     id: number;
     role: string;
     role_label?: string;

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AssetFulfillmentType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -33,6 +34,16 @@ class OrderItem extends Model
         'included_asset_files_snapshot' => 'array',
         'metadata' => 'array',
     ];
+
+    public function requiresPhysicalFulfillment(): bool
+    {
+        return in_array($this->fulfillment_type, [AssetFulfillmentType::Physical->value, AssetFulfillmentType::Hybrid->value], true);
+    }
+
+    public function grantsDigitalEntitlement(): bool
+    {
+        return in_array($this->fulfillment_type, [AssetFulfillmentType::Digital->value, AssetFulfillmentType::Hybrid->value], true);
+    }
 
     public function order(): BelongsTo { return $this->belongsTo(Order::class); }
     public function image(): BelongsTo { return $this->belongsTo(Image::class); }

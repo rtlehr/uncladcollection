@@ -11,6 +11,8 @@ export interface NamedOption {
 }
 
 export interface AdminAssetFile {
+    caption?: string | null;
+    alt_text?: string | null;
     id: number;
     uuid: string;
     role: string;
@@ -68,6 +70,8 @@ export interface AdminAssetFileRelationship {
 }
 
 export interface AdminAsset {
+    description_html?: string | null;
+    product_specifications?: string | null;
     id: number;
     uuid: string;
     title: string;

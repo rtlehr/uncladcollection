@@ -43,6 +43,25 @@ it('includes an associated video in the public gallery even when the primary pre
             ));
 });
 
+it('publishes sanitized rich descriptions and product photo metadata without changing file order', function (): void {
+    $asset = galleryAsset();
+    $asset->update(['fulfillment_type' => 'physical', 'description_html' => '<p><strong>Made to order</strong><script>alert(1)</script></p>', 'product_specifications' => 'Material: Cotton']);
+    $front = galleryFile($asset, 'jpg', AssetMediaType::Image, AssetFileRole::Preview, 'image/jpeg');
+    $front->update(['is_downloadable' => false, 'caption' => 'Front view', 'alt_text' => 'Front of cotton shirt', 'sort_order' => 20]);
+    $back = galleryFile($asset, 'png', AssetMediaType::Image, AssetFileRole::Preview, 'image/png');
+    $back->update(['is_downloadable' => false, 'sort_order' => 10]);
+    $asset->update(['primary_preview_file_id' => $front->id]);
+    $this->get(route('assets.show', $asset))->assertOk()->assertInertia(fn ($page) => $page
+        ->component('Assets/Show')
+        ->where('asset.description_html', fn (string $html) => str_contains($html, '<strong>Made to order</strong>') && ! str_contains($html, '<script'))
+        ->where('asset.product_specifications', 'Material: Cotton')
+        ->where('asset.preview.id', $front->id)
+        ->where('asset.files.0.id', $back->id)
+        ->where('asset.files.1.caption', 'Front view')
+        ->where('asset.files.1.alt_text', 'Front of cotton shirt')
+        ->where('asset.files.1.is_downloadable', false));
+});
+
 it('serves browser-safe video files inline', function (): void {
     $asset = galleryAsset();
     $video = galleryFile($asset, 'mp4', AssetMediaType::Video, AssetFileRole::Video, 'video/mp4');

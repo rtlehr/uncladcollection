@@ -107,6 +107,8 @@ class AssetBrowseController extends Controller
                 'title' => $asset->title,
                 'slug' => $asset->slug,
                 'description' => $asset->description,
+                'description_html' => app(\App\Services\ProductPresentationService::class)->sanitize($asset->description_html),
+                'product_specifications' => $asset->product_specifications,
                 'keywords' => $asset->tags->pluck('name')->filter()->values()->all() ?: ($asset->keywords ?? []),
                 'asset_type' => $asset->asset_type->value,
                 'asset_type_label' => $asset->asset_type->label(),

@@ -12,6 +12,7 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, ChevronRight, FolderOpen, Heart, ShieldCheck } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import ProductImageGallery from '@/components/Assets/Public/ProductImageGallery.vue';
 import AssetCartConfigurator from '@/components/Assets/Public/AssetCartConfigurator.vue';
 import AssetDetailSummary from '@/components/Assets/Public/AssetDetailSummary.vue';
 import AssetFormatBadge from '@/components/Assets/Public/AssetFormatBadge.vue';
@@ -55,6 +56,10 @@ const props = defineProps<{
     recentlyViewedAssets: RelatedPublicAsset[];
 }>();
 
+const productImages = computed(() => props.asset.files.filter(f => !f.is_downloadable && f.role === 'preview' && f.preview_kind === 'image' && f.can_preview && f.preview_url));
+const digitalFiles = computed(() => props.asset.files.filter(f => f.is_downloadable));
+const remainingPreviews = computed(() => props.asset.files.filter(f => !productImages.value.some(image => image.id === f.id)));
+const protectedPreviewId = computed(() => remainingPreviews.value.some(f => f.id === props.asset.preview?.id) ? props.asset.preview?.id : remainingPreviews.value.find(f => f.can_preview)?.id);
 const page = usePage();
 const favoriteProcessing = ref(false);
 const favoriteState = ref(props.asset.is_favorited);
@@ -127,17 +132,21 @@ return;
             <section class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start xl:gap-10">
                 <div class="min-w-0">
                     <div class="overflow-hidden rounded-[2rem] border border-stone-200 bg-white p-2 shadow-[0_24px_70px_-45px_rgba(28,25,23,0.55)] dark:border-stone-800 dark:bg-stone-900">
-                        <div class="px-4 pb-3 pt-3 sm:px-5">
+                        <div v-if="productImages.length" class="p-3"><p class="mb-3 text-sm font-semibold">Product images</p><ProductImageGallery :files="productImages" :title="asset.title" :primary-id="asset.preview?.id" /></div>
+                        <div v-if="asset.fulfillment_type !== 'physical' && remainingPreviews.length" class="px-4 pb-3 pt-3 sm:px-5">
                             <p class="text-[11px] font-semibold uppercase tracking-[0.17em] text-[var(--brand-accent)]">Protected file previews</p>
-                            <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">These previews represent the downloadable files and remain watermarked.</p>
+                            <p class="mt-1 text-sm text-stone-500 dark:text-stone-400">Explore the associated files using the existing protected preview system.</p>
                         </div>
                         <AssetFilePreviewGallery
-                            :files="asset.files"
+                            v-if="asset.fulfillment_type === 'physical' ? !productImages.length : remainingPreviews.length > 0 || !productImages.length"
+                            :files="asset.fulfillment_type === 'physical' ? asset.files.filter(f => !f.is_downloadable) : remainingPreviews"
                             :asset-title="asset.title"
-                            :initial-file-id="asset.preview?.id"
+                            :initial-file-id="asset.fulfillment_type === 'physical' ? undefined : protectedPreviewId"
                         />
                     </div>
 
+                    <section v-if="asset.description_html" class="mt-6 rounded-xl border p-5"><h2 class="mb-3 text-xl font-semibold">Product description</h2><div class="prose dark:prose-invert max-w-none" v-html="asset.description_html" /></section>
+                    <section v-if="asset.product_specifications" class="mt-6 rounded-xl border p-5"><h2 class="mb-3 text-xl font-semibold">Product specifications</h2><p class="whitespace-pre-wrap text-sm leading-7">{{ asset.product_specifications }}</p></section>
                     <div class="mt-6 rounded-[1.75rem] border border-stone-200 bg-white p-5 shadow-sm sm:p-6 dark:border-stone-800 dark:bg-stone-900">
                         <AssetDetailSummary :asset="asset" />
                     </div>
@@ -225,7 +234,7 @@ return;
 
                         <div v-if="featureEnabled('asset_licensing')" class="mt-5 flex items-start gap-3 rounded-2xl bg-stone-50 px-4 py-3 text-xs leading-5 text-stone-600 dark:bg-stone-800/70 dark:text-stone-300">
                             <ShieldCheck class="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-accent)]" />
-                            Choose the license and files that fit your project. Your purchase history keeps the details available after checkout.
+                            {{ asset.fulfillment_type === 'physical' ? 'Choose your product options and quantity. View fulfillment updates in My Orders.' : 'Choose the license and files that fit your project. Your purchase history keeps the details available after checkout.' }}
                         </div>
                     </div>
                 </aside>
@@ -235,7 +244,7 @@ return;
                 <MarketplaceSectionHeader
                     eyebrow="Configure your purchase"
                     title="Choose the right package"
-                    description="Select available options, license terms, and quantity before adding this asset to your cart."
+                    :description="asset.fulfillment_type === 'physical' ? 'Select your product options and quantity before adding the product to your cart.' : 'Select available options, license terms, and quantity before adding this asset to your cart.'"
                 />
 
                 <div class="mt-8">
@@ -251,7 +260,7 @@ return;
                 </div>
             </section>
 
-            <section class="mt-14">
+            <section v-if="asset.fulfillment_type !== 'physical'" class="mt-14">
                 <MarketplaceSectionHeader
                     eyebrow="What you receive"
                     title="Files and technical details"
@@ -259,8 +268,8 @@ return;
                 />
 
                 <div class="mt-7 grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
-                    <AssetIncludedFiles :files="asset.files" />
-                    <AssetTechnicalSpecs :files="asset.files" />
+                    <AssetIncludedFiles :files="digitalFiles" />
+                    <AssetTechnicalSpecs :files="digitalFiles" />
                 </div>
             </section>
 

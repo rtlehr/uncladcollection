@@ -27,3 +27,15 @@ it('revokes unlisted wish list links when sharing is disabled', function () {
     expect($list->fresh()->visibility)->toBe('private');
     expect($list->fresh()->share_token)->toBeNull();
 });
+
+
+it('keeps internal fulfillment event notes out of the customer timeline', function () {
+    $user = User::factory()->create(['email_verified_at' => now()]);
+    $order = Order::query()->create(['user_id' => $user->id, 'status' => 'paid', 'subtotal_cents' => 1000, 'discount_cents' => 0, 'tax_cents' => 0, 'total_cents' => 1000, 'currency' => 'USD']);
+    $order->fulfillmentEvents()->create(['status' => 'processing', 'note' => 'PRIVATE supplier cost and staff details', 'created_at' => now()]);
+    $this->actingAs($user)->get(route('account.orders.show', $order))->assertOk()
+        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->component('Account/Orders/Show')->where('order.timeline.1.detail', 'Fulfillment status updated.'))
+        ->assertDontSee('PRIVATE supplier cost and staff details');
+    expect($order->fulfillmentEvents()->first()->note)->toBe('PRIVATE supplier cost and staff details');
+});

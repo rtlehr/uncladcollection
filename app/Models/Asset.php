@@ -23,7 +23,7 @@ class Asset extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'uuid', 'legacy_image_id', 'collection_id', 'title', 'slug', 'description',
+        'uuid', 'legacy_image_id', 'collection_id', 'title', 'slug', 'description', 'description_html', 'product_specifications',
         'alt_text', 'seo_title', 'seo_description', 'keywords', 'dominant_colors', 'detected_objects',
         'asset_type', 'status', 'photographer', 'sort_order', 'is_active',
         'is_featured', 'trending_boost', 'suppress_from_trending', 'is_ai_generated', 'allows_quantity', 'fulfillment_type',

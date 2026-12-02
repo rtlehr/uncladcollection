@@ -21,6 +21,9 @@ export interface PublicAssetOffering {
 }
 
 export interface PublicAsset {
+    description_html?: string | null;
+    product_specifications?: string | null;
+    keywords: string[];
     id: number;
     uuid: string;
     title: string;

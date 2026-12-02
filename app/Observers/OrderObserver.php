@@ -17,7 +17,7 @@ class OrderObserver implements ShouldHandleEventsAfterCommit
         if (! $order->user) return;
 
         $details = match ($order->status) {
-            Order::STATUS_PAID => ['Order paid', "Your order {$order->order_number} has been paid and is being prepared."],
+            Order::STATUS_PAID => ['Order paid', "Your order {$order->order_number} has been paid. View your order for delivery and fulfillment details."],
             Order::STATUS_FAILED => ['Payment unsuccessful', "Payment for order {$order->order_number} was unsuccessful. Your card was not charged by this website."],
             Order::STATUS_CANCELED => ['Order canceled', "Order {$order->order_number} was canceled."],
             Order::STATUS_REFUNDED => ['Order refunded', "Order {$order->order_number} has been refunded."],
@@ -31,8 +31,8 @@ class OrderObserver implements ShouldHandleEventsAfterCommit
             'orders',
             $details[0],
             $details[1],
-            route('account.library.index'),
-            'View My Library',
+            route('account.orders.show', $order),
+            'View order',
             ['order_id' => $order->id, 'status' => $order->status],
             $order->status === Order::STATUS_PAID ? 'order.confirmed' : 'order.status_updated',
             [
@@ -40,7 +40,7 @@ class OrderObserver implements ShouldHandleEventsAfterCommit
                 'order_total' => $order->total_formatted,
                 'order_status' => str($order->status)->replace('_', ' ')->title()->toString(),
                 'order_message' => $details[1],
-                'order_url' => route('account.library.index'),
+                'order_url' => route('account.orders.show', $order),
             ],
         );
     }

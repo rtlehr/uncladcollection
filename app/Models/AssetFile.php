@@ -24,7 +24,7 @@ class AssetFile extends Model
 
     protected $fillable = [
         'asset_id', 'uuid', 'role', 'media_type', 'disk', 'directory',
-        'stored_filename', 'original_filename', 'extension', 'mime_type',
+        'stored_filename', 'original_filename', 'caption', 'alt_text', 'extension', 'mime_type',
         'size_bytes', 'checksum_sha256', 'sort_order', 'width', 'height',
         'duration_seconds', 'page_count', 'metadata', 'processing_status',
         'virus_scan_status', 'is_downloadable', 'is_active', 'is_legacy',
