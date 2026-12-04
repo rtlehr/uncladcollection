@@ -11,6 +11,8 @@ use App\Enums\FinancialTransactionType;
 use App\Enums\FinancialTransactionStatus;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use App\Services\ProductStockReservationService;
 use Stripe\Exception\SignatureVerificationException;
 use Stripe\Webhook;
 use UnexpectedValueException;
@@ -60,7 +62,7 @@ class StripeWebhookController extends Controller
                 return response('Webhook handled.', 200);
             }
 
-            $order = Order::query()->where('stripe_checkout_session_id', $session->id)->first();
+            $order = $this->orderForSession($session);
             if (! $order) {
                 return response('Webhook handled.', 200);
             }
@@ -84,18 +86,36 @@ class StripeWebhookController extends Controller
         }
 
         if (in_array($event->type, ['checkout.session.expired', 'checkout.session.async_payment_failed'], true)) {
-            $order = Order::query()->where('stripe_checkout_session_id', $session->id)->first();
+            $order = $this->orderForSession($session);
 
-            if ($order && $order->status === Order::STATUS_PENDING) {
-                $order->update([
-                    'status' => $event->type === 'checkout.session.expired'
-                        ? Order::STATUS_CANCELED
-                        : Order::STATUS_FAILED,
-                    'canceled_at' => $event->type === 'checkout.session.expired' ? now() : null,
-                ]);
+            if ($order) {
+                $this->checkoutEngine->closeUnpaid($order, $event->type === 'checkout.session.expired');
             }
         }
 
         return response('Webhook handled.', 200);
+    }
+
+    private function orderForSession(object $session): ?Order
+    {
+        if (! is_string($session->id ?? null) || $session->id === '') return null;
+        $order = Order::query()->where('stripe_checkout_session_id', $session->id)->first();
+        if ($order) return $order;
+
+        // Recover a session created remotely before its ID could be stored locally.
+        // Only signed events with the full matching inventory checkout identity qualify.
+        if (($session->metadata->checkout_type ?? null) !== 'cart') return null;
+        return DB::transaction(function () use ($session): ?Order {
+            $order = Order::query()->whereKey((int) ($session->metadata->order_id ?? 0))->lockForUpdate()->first();
+            if (! $order || ($order->stripe_checkout_session_id !== null && $order->stripe_checkout_session_id !== $session->id)
+                || ($session->metadata->order_number ?? null) !== $order->order_number
+                || (string) ($session->metadata->user_id ?? '') !== (string) $order->user_id
+                || (string) ($session->metadata->commerce_version ?? '') !== (string) $order->commerce_version
+                || ! isset($session->amount_total) || (int) $session->amount_total !== $order->total_cents
+                || strtoupper((string) ($session->currency ?? '')) !== strtoupper($order->currency)
+                || ! app(ProductStockReservationService::class)->hasReservations($order)) return null;
+            $order->update(['stripe_checkout_session_id' => $session->id]);
+            return $order;
+        }, attempts: 3);
     }
 }

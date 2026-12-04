@@ -139,6 +139,7 @@ class AssetBrowseController extends Controller
                 'files' => $gallery,
                 'formats' => $files->pluck('extension')->filter()->map(fn (string $extension) => strtoupper($extension))->unique()->values()->all(),
                 'legacy_image_url' => $asset->legacyImage ? route('images.show', $asset->legacyImage->slug) : null,
+                'inventory' => app(\App\Services\ProductAvailabilityService::class)->publicCatalog($asset),
                 'configurations' => $asset->configurationGroups->map(fn ($group) => [
                     'id' => $group->id,
                     'name' => $group->name,

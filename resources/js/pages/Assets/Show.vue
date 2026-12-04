@@ -250,6 +250,7 @@ return;
                 <div class="mt-8">
                     <AssetCartConfigurator
                         :groups="asset.configurations"
+                        :inventory="asset.inventory"
                         :offerings="offerings"
                         :asset-title="asset.title"
                         :allow-quantity="asset.allows_quantity"

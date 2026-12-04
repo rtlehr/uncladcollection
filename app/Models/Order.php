@@ -21,7 +21,7 @@ class Order extends Model
 
     protected $fillable = [
         'order_number', 'commerce_version', 'user_id', 'status', 'fulfillment_status',
-        'subtotal_cents', 'discount_cents', 'tax_cents', 'total_cents', 'currency',
+        'subtotal_cents', 'discount_cents', 'tax_cents', 'shipping_cents', 'shipping_method_snapshot', 'total_cents', 'currency',
         'payment_provider', 'payment_reference', 'stripe_checkout_session_id',
         'stripe_payment_intent_id', 'paid_at', 'refunded_at', 'canceled_at',
         'checkout_locked_at', 'shipping_carrier', 'tracking_number', 'fulfillment_notes',
@@ -32,6 +32,8 @@ class Order extends Model
         'subtotal_cents' => 'integer',
         'discount_cents' => 'integer',
         'tax_cents' => 'integer',
+        'shipping_cents' => 'integer',
+        'shipping_method_snapshot' => 'array',
         'total_cents' => 'integer',
         'paid_at' => 'datetime',
         'refunded_at' => 'datetime',

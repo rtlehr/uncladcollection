@@ -8,6 +8,7 @@ import type { AdminAsset } from '@/types/adminAsset';
 const props = defineProps<{
     asset: AdminAsset;
     canViewPublicPage: boolean;
+    publishingSummary?: { score: number; status: string; ready: boolean; complete: number; total: number };
 }>();
 
 const emit = defineEmits<{
@@ -115,15 +116,20 @@ const configurationCount = computed(
                     </div>
                     <div class="rounded-xl border bg-background/70 p-3">
                         <div class="flex items-center justify-between gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                            <span>Readiness</span>
+                            <span>{{ publishingSummary ? 'Publishing readiness' : 'Asset health' }}</span>
                             <span>{{ configurationCount }} options</span>
                         </div>
-                        <p class="mt-1 text-2xl font-semibold tabular-nums">{{ asset.health.score }}%</p>
+                        <p class="mt-1 text-2xl font-semibold tabular-nums">{{ publishingSummary?.score ?? asset.health.score }}%</p>
                         <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
                             <div
-                                class="h-full rounded-full bg-primary transition-all"
-                                :style="{ width: `${asset.health.score}%` }"
+                                class="h-full rounded-full transition-all"
+                                :class="publishingSummary ? (publishingSummary.ready ? 'bg-emerald-600' : 'bg-amber-500') : 'bg-primary'"
+                                :style="{ width: `${publishingSummary?.score ?? asset.health.score}%` }"
                             />
+                        </div>
+                        <div v-if="publishingSummary" class="mt-2 space-y-1 text-xs">
+                            <p :class="publishingSummary.ready ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'">{{ publishingSummary.status }}</p>
+                            <p class="text-muted-foreground">{{ publishingSummary.complete }} of {{ publishingSummary.total }} required checks · saved settings</p>
                         </div>
                     </div>
                 </div>

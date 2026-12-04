@@ -35,6 +35,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('block.impersonation')
         ->name('cart.clear');
 
+    Route::post('/cart/shipping-quote', [CartController::class, 'shippingQuote'])->middleware('throttle:60,1')->name('cart.shipping-quote');
     Route::post('/cart/checkout', [CartController::class, 'checkout'])
         ->middleware(['throttle:10,1', 'block.impersonation'])
         ->name('cart.checkout');

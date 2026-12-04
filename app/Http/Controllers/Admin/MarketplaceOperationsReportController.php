@@ -53,7 +53,7 @@ class MarketplaceOperationsReportController extends Controller
             'start_date' => ['nullable', 'date'], 'end_date' => ['nullable', 'date'],
             'search' => ['nullable', 'string', 'max:120'],
             'status' => ['nullable', 'in:,pending,paid,failed,canceled,refunded,partially_refunded'],
-            'fulfillment_status' => ['nullable', 'in:,new,processing,ready_to_package,packaged,shipped,delivered,fulfilled,canceled'],
+            'fulfillment_status' => ['nullable', 'in:,new,processing,ready_to_package,packaged,ready_for_pickup,collected,shipped,delivered,fulfilled,canceled'],
         ]);
     }
 }

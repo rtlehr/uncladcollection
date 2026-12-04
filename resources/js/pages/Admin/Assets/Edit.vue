@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import ProductInventoryPanel from '@/components/admin/assets/ProductInventoryPanel.vue';
 import ProductImageGallery from '@/components/Assets/Public/ProductImageGallery.vue';
 import RichTextEditorV2 from '@/components/admin/RichTextEditorV2.vue';
 import ImageAiAssist from '@/components/ai/ImageAiAssist.vue';
 import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
-import { Head, router, useForm } from '@inertiajs/vue3';
-import { computed, nextTick, ref } from 'vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { computed, nextTick, ref, watch } from 'vue';
 import AdminSectionNavigator from '@/components/admin/AdminSectionNavigator.vue';
 import AdminAssetWorkspaceHeader from '@/components/admin/assets/AdminAssetWorkspaceHeader.vue';
 import AssetAiAssistant from '@/components/admin/assets/AssetAiAssistant.vue';
@@ -44,6 +45,9 @@ import type { ConfigurationTemplateSummary } from '@/types/configurationTemplate
 const props = defineProps<{
     assetRecord: AdminAsset;
     guidedProduct?: boolean;
+    inventoryVariants?: InstanceType<typeof ProductInventoryPanel>['$props']['variants'];
+    publishingReadiness: { ready: boolean; checks: {label: string; complete: boolean; required: boolean; section: string}[] };
+    previewDescription?: string | null;
     collections: NamedOption[];
     assetTypes: SelectOption[];
     statuses: SelectOption[];
@@ -90,8 +94,83 @@ const replacingId = ref<number | null>(null);
 const productImages = computed(() => (props.assetRecord.files ?? []).filter(f => f.is_active && !f.is_downloadable && f.role === 'preview' && f.preview_kind === 'image' && f.preview_url));
 const galleryUpload = useForm({ product_images: true, files: [] as File[], file_roles: [] as string[], file_downloadable: [] as number[] });
 const galleryInput = ref<HTMLInputElement | null>(null);
+const deletion = useDeleteConfirmation<AdminAssetFile>();
+const galleryBusy = ref(false);
+const draggedPhotoId = ref<number | null>(null);
+const editingPhotoId = ref<number | null>(null);
+const photoMetadata = useForm({ caption: '', alt_text: '' });
+const galleryError = ref('');
+const galleryLocked = computed(() => galleryBusy.value || galleryUpload.processing || photoMetadata.processing || editingPhotoId.value !== null || deletion.processing.value);
+const galleryPrimaryId = computed(() => productImages.value.find(file => file.id === props.assetRecord.primary_preview_file_id)?.id ?? productImages.value[0]?.id);
+
+function moveProductPhoto(fromId: number, toId: number): void {
+    if (galleryLocked.value || fromId === toId) return;
+    const photos = [...productImages.value];
+    const from = photos.findIndex(file => file.id === fromId);
+    const to = photos.findIndex(file => file.id === toId);
+    if (from < 0 || to < 0) return;
+    const [moved] = photos.splice(from, 1);
+    if (!moved) return;
+    photos.splice(to, 0, moved);
+    // Replace only gallery slots in the complete ordered list. Never reorder
+    // a filtered list in isolation: downloadable files must keep their slots.
+    const ids = new Set(photos.map(file => file.id));
+    let index = 0;
+    const allFiles = (props.assetRecord.files ?? []).map(file => ids.has(file.id) ? (photos[index++] ?? file) : file);
+    galleryBusy.value = true;
+    galleryError.value = '';
+    router.put(`/admin/assets/${props.assetRecord.id}/files/order`, {
+        files: allFiles.map((file, position) => ({ id: file.id, sort_order: (position + 1) * 10 })),
+    }, { preserveScroll: true, onError: () => { galleryError.value = 'Unable to save image order. Please try again.'; }, onFinish: () => { galleryBusy.value = false; } });
+}
+
+function startPhotoDrag(file: AdminAssetFile, event: DragEvent): void {
+    if (galleryLocked.value) { event.preventDefault(); return; }
+    draggedPhotoId.value = file.id;
+    if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(file.id));
+    }
+}
+
+function dropProductPhoto(file: AdminAssetFile): void {
+    const from = draggedPhotoId.value;
+    draggedPhotoId.value = null;
+    if (from !== null) moveProductPhoto(from, file.id);
+}
+
+function photoPayload(file: AdminAssetFile) {
+    return { role: file.role, is_downloadable: file.is_downloadable, is_active: file.is_active,
+        primary_preview: file.is_primary_preview, poster: file.is_poster,
+        caption: file.caption ?? null, alt_text: file.alt_text ?? null };
+}
+
+function setPrimaryPhoto(file: AdminAssetFile): void {
+    if (galleryLocked.value) return;
+    galleryBusy.value = true;
+    galleryError.value = '';
+    router.patch(`/admin/assets/${props.assetRecord.id}/files/${file.id}`, {
+        ...photoPayload(file), primary_preview: true,
+    }, { preserveScroll: true, onError: () => { galleryError.value = 'Unable to set the primary image.'; }, onFinish: () => { galleryBusy.value = false; } });
+}
+
+function editPhotoMetadata(file: AdminAssetFile): void {
+    if (galleryLocked.value) return;
+    photoMetadata.clearErrors();
+    photoMetadata.caption = file.caption ?? '';
+    photoMetadata.alt_text = file.alt_text ?? '';
+    editingPhotoId.value = file.id;
+}
+
+function savePhotoMetadata(file: AdminAssetFile): void {
+    if (editingPhotoId.value !== file.id || photoMetadata.processing) return;
+    photoMetadata.transform(data => ({ ...photoPayload(file), ...data })).patch(`/admin/assets/${props.assetRecord.id}/files/${file.id}`, {
+        preserveScroll: true, onSuccess: () => { editingPhotoId.value = null; },
+    });
+}
+
 function uploadProductImages() {
-    if (!galleryUpload.files.length || galleryUpload.processing) return;
+    if (!galleryUpload.files.length || galleryLocked.value) return;
     galleryUpload.file_roles = galleryUpload.files.map(() => 'preview');
     galleryUpload.file_downloadable = galleryUpload.files.map(() => 0);
     galleryUpload.post(`/admin/assets/${props.assetRecord.id}/files`, { forceFormData: true, preserveScroll: true, onSuccess: () => { galleryUpload.reset(); if (galleryInput.value) galleryInput.value.value = ''; } });
@@ -110,7 +189,6 @@ const relationshipForm = useForm({
         props.assetRecord.file_relationships ?? []
     ) as AdminAssetFileRelationship[],
 });
-const deletion = useDeleteConfirmation<AdminAssetFile>();
 
 const marketplacePreviewUrl = ref<string | null>(
     props.assetRecord.marketplace_image_url,
@@ -221,12 +299,14 @@ function viewPublicPage(): void {
     );
 }
 
+const publishingErrorKeys = ['asset_type', 'status', 'collection_id', 'sort_order', 'is_active', 'is_featured', 'is_ai_generated', 'allows_quantity', 'fulfillment_type', 'collects_shipping_address', 'shipping_address_required'];
+
 const adminSections = computed(() => [
     {
         id: 'asset-overview',
-        title: 'Overview',
-        description: 'Asset health and core details.',
-        errorKeys: ['title', 'photographer', 'description', 'description_html', 'product_specifications', 'asset_type', 'status'],
+        title: props.guidedProduct ? 'Product details' : 'Overview',
+        description: props.guidedProduct ? 'Name, descriptions, specifications and search information.' : 'Asset health and core details.',
+        errorKeys: ['title', 'photographer', 'description', 'description_html', 'product_specifications', 'alt_text', 'seo_title', 'seo_description', 'tag_names', 'detected_objects', 'dominant_colors', ...(!props.guidedProduct ? publishingErrorKeys : [])],
         dirty: form.isDirty,
     },
     {
@@ -234,7 +314,7 @@ const adminSections = computed(() => [
         title: props.guidedProduct ? 'Product images' : 'Presentation',
         description: 'Marketplace image and public preview.',
         errorKeys: ['marketplace_image'],
-        dirty: presentationForm.isDirty || Boolean(presentationForm.marketplace_image),
+        dirty: presentationForm.isDirty || Boolean(presentationForm.marketplace_image) || editingPhotoId.value !== null,
     },
     {
         id: 'asset-files',
@@ -268,7 +348,43 @@ const adminSections = computed(() => [
         badge: offeringForm.offerings.length,
         dirty: offeringForm.isDirty || simplePrice.isDirty,
     },
+    ...(props.guidedProduct && props.assetRecord.fulfillment_type !== 'digital' ? [{
+        id: 'asset-inventory',
+        title: 'Variants & inventory',
+        description: 'SKUs, stock balances and adjustments.',
+        badge: props.inventoryVariants?.length ?? 0,
+        dirty: false,
+    }] : []),
+    ...(props.guidedProduct ? [{
+        id: 'asset-publishing',
+        title: 'Publishing & readiness',
+        description: 'Delivery settings, readiness checks and publication.',
+        errorKeys: publishingErrorKeys,
+        dirty: form.isDirty,
+    }] : []),
 ].filter(section => !props.guidedProduct || section.id !== 'asset-relationships'));
+
+const requiredChecks = computed(() => props.publishingReadiness.checks.filter(check => check.required));
+const optionalChecks = computed(() => props.publishingReadiness.checks.filter(check => !check.required));
+const requiredComplete = computed(() => requiredChecks.value.filter(check => check.complete).length);
+const optionalComplete = computed(() => optionalChecks.value.filter(check => check.complete).length);
+const publishingScore = computed(() => requiredChecks.value.length ? (props.publishingReadiness.ready ? 100 : Math.min(99, Math.floor(100 * requiredComplete.value / requiredChecks.value.length))) : 0);
+const publishingStatus = computed(() => canViewPublicPage.value ? (props.publishingReadiness.ready ? 'Published · all requirements met' : 'Published · review required') : props.publishingReadiness.ready ? 'Ready to publish' : 'Not ready to publish');
+
+const publishForm = useForm({ status: 'published' });
+const showProductPreview = ref(false);
+const unsavedProductChanges = computed(() => adminSections.value.some(section => section.dirty) || galleryUpload.files.length > 0 || galleryLocked.value || form.processing || offeringForm.processing || configurationForm.processing || simplePrice.processing || uploadForm.processing || presentationForm.processing);
+const previewImages = computed(() => (props.assetRecord.files ?? []).filter(file => file.can_preview && file.preview_kind === 'image' && file.preview_url && (props.assetRecord.fulfillment_type !== 'physical' || !file.is_downloadable)));
+watch(() => [props.assetRecord.status, props.assetRecord.is_active] as const, ([status, active]) => {
+    form.status = status;
+    form.is_active = active;
+    form.defaults('status', status);
+    form.defaults('is_active', active);
+});
+function publishProduct(): void {
+    if (!props.publishingReadiness.ready || unsavedProductChanges.value || publishForm.processing) return;
+    publishForm.post(`/admin/assets/${props.assetRecord.id}/publish-product`, { preserveScroll: true });
+}
 
 function updateAsset() {
     form.transform((data) => ({ ...data, collection_id: data.collection_id === '' ? null : data.collection_id }))
@@ -345,7 +461,11 @@ function confirmRemoveFile(): void {
 }
 
 function saveConfigurations(): void {
-    configurationForm.put(`/admin/assets/${props.assetRecord.id}/configurations`, { preserveScroll: true });
+    configurationForm.put(`/admin/assets/${props.assetRecord.id}/configurations`, { preserveScroll: true, onSuccess: (page) => {
+        const saved = page.props.assetRecord as typeof props.assetRecord;
+        configurationForm.configurations = structuredClone(JSON.parse(JSON.stringify(saved.configurations ?? [])));
+        configurationForm.defaults();
+    } });
 }
 
 function saveRelationships(): void {
@@ -418,13 +538,14 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
         <AdminAssetWorkspaceHeader
             :asset="assetRecord"
             :can-view-public-page="canViewPublicPage"
+            :publishing-summary="guidedProduct ? { score: publishingScore, status: publishingStatus, ready: publishingReadiness.ready, complete: requiredComplete, total: requiredChecks.length } : undefined"
             @view-public-page="viewPublicPage"
         />
 
         <div class="flex flex-wrap items-center gap-3 rounded-lg border p-3">
             <span class="text-sm font-medium">{{ guidedProduct ? 'Product editing' : 'Advanced asset editing' }}</span>
             <Button type="button" variant="outline" @click="router.visit(`/admin/assets/${assetRecord.id}/${guidedProduct ? 'edit' : 'product-edit'}`)">{{ guidedProduct ? 'Advanced Asset Editor' : 'Simplified Product Editor' }}</Button>
-            <span v-if="guidedProduct" class="text-xs text-muted-foreground">Save each section separately. Review files, options and pricing before publishing.</span>
+            <span v-if="guidedProduct" class="text-xs text-muted-foreground">Save product details and publishing settings together. Save other sections separately. Review publishing readiness before publishing.</span>
         </div>
         <AssetAiAssistant
             v-if="!guidedProduct && featureEnabled('ai_image_analysis')"
@@ -437,13 +558,65 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
             @applied="applyAiSuggestionsToForm"
         />
 
-        <AdminSectionNavigator :sections="adminSections" :errors="{ ...form.errors, ...presentationForm.errors, ...relationshipForm.errors, ...configurationForm.errors, ...offeringForm.errors, ...simplePrice.errors, ...uploadForm.errors }" label="Asset sections" :storage-key="guidedProduct ? 'admin.products.edit.workspace' : 'admin.assets.edit.workspace'" v-slot="{ activeSection }">
-        <div v-show="activeSection === 'asset-overview'" id="asset-overview" class="space-y-6">
-            <AssetHealthCard :health="assetRecord.health" />
+        <AdminSectionNavigator :sections="adminSections" :errors="{ ...form.errors, ...presentationForm.errors, ...relationshipForm.errors, ...configurationForm.errors, ...offeringForm.errors, ...simplePrice.errors, ...uploadForm.errors, ...publishForm.errors }" :label="guidedProduct ? 'Product sections' : 'Asset sections'" :storage-key="guidedProduct ? 'admin.products.edit.workspace' : 'admin.assets.edit.workspace'" v-slot="{ activeSection, selectSection }">
+        <section v-show="!guidedProduct || activeSection === 'asset-publishing'" class="mb-6 space-y-4 rounded-lg border p-4" aria-label="Product publishing readiness">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-semibold">Product publishing readiness</h2>
+                    <p class="text-sm text-muted-foreground">Status: {{ assetRecord.status }}{{ assetRecord.is_active ? '' : ' (inactive)' }} · Checks use saved product settings.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" @click="showProductPreview = !showProductPreview">{{ showProductPreview ? 'Close preview' : 'Preview saved product' }}</Button>
+                    <Button type="button" variant="outline" :disabled="unsavedProductChanges || publishForm.processing" @click="router.reload({ only: ['publishingReadiness', 'assetRecord', 'previewDescription'] })">Refresh checks</Button>
+                    <Button v-if="!canViewPublicPage" type="button" :disabled="!publishingReadiness.ready || unsavedProductChanges || publishForm.processing" @click="publishProduct">{{ publishForm.processing ? 'Publishing…' : 'Publish product' }}</Button>
+                </div>
+            </div>
+            <p v-if="unsavedProductChanges" class="text-sm text-muted-foreground">Save or cancel pending section changes before publishing.</p>
+            <p v-if="publishForm.errors.status || form.errors.status" role="alert" class="text-sm text-destructive">{{ publishForm.errors.status || form.errors.status }}</p>
+            <div class="space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-medium">Required publishing checks ({{ requiredComplete }} of {{ requiredChecks.length }})</h3>
+                    <span class="text-sm font-medium" :class="publishingReadiness.ready ? 'text-green-700 dark:text-green-400' : 'text-amber-700 dark:text-amber-400'">{{ publishingStatus }}</span>
+                </div>
+                <ul class="grid gap-2 md:grid-cols-2">
+                    <li v-for="check in requiredChecks" :key="check.label" class="flex items-start gap-2 text-sm">
+                        <span :class="check.complete ? 'text-green-700 dark:text-green-400' : 'text-amber-700 dark:text-amber-400'">{{ check.complete ? '✓' : '!' }}</span>
+                        <button type="button" class="text-left hover:underline" @click="selectSection(guidedProduct && check.label === 'Required shipping address' ? 'asset-publishing' : check.section)">{{ check.label }} <span class="text-xs text-muted-foreground">{{ check.complete ? '(ready)' : '(required)' }}</span></button>
+                    </li>
+                </ul>
+            </div>
+            <div v-if="optionalChecks.length" class="space-y-2 border-t pt-3">
+                <h3 class="font-medium">Optional recommendations ({{ optionalComplete }} of {{ optionalChecks.length }})</h3>
+                <p class="text-xs text-muted-foreground">These improvements do not affect publishing readiness or prevent publication.</p>
+                <ul class="grid gap-2 md:grid-cols-2">
+                    <li v-for="check in optionalChecks" :key="check.label" class="flex items-start gap-2 text-sm">
+                        <span :class="check.complete ? 'text-green-700 dark:text-green-400' : 'text-muted-foreground'">{{ check.complete ? '✓' : '○' }}</span>
+                        <button type="button" class="text-left hover:underline" @click="selectSection(guidedProduct && check.label === 'Required shipping address' ? 'asset-publishing' : check.section)">{{ check.label }} <span class="text-xs text-muted-foreground">{{ check.complete ? '(complete)' : '(recommended)' }}</span></button>
+                    </li>
+                </ul>
+            </div>
+            <div v-if="showProductPreview" class="space-y-4 rounded-lg border bg-background p-4">
+                <p class="text-xs text-muted-foreground">Private preview of saved content. Purchasing and public access are not enabled by this preview.</p>
+                <ProductImageGallery :files="previewImages" :title="assetRecord.title" :primary-id="assetRecord.primary_preview_file_id" compact />
+                <h3 class="text-xl font-semibold">{{ assetRecord.title }}</h3>
+                <p>{{ assetRecord.description }}</p>
+                <div v-for="offering in assetRecord.offerings?.filter(item => item.is_active)" :key="offering.id" class="text-sm">{{ offering.name }} · {{ offering.currency }} {{ ((offering.price_override_cents ?? offering.price_cents) / 100).toFixed(2) }} (saved base price)</div>
+                <div v-if="previewDescription" class="prose max-w-none dark:prose-invert" v-html="previewDescription" />
+                <p v-if="assetRecord.product_specifications" class="whitespace-pre-line text-sm">{{ assetRecord.product_specifications }}</p>
+            </div>
+        </section>
+        <ProductInventoryPanel v-if="guidedProduct && assetRecord.fulfillment_type !== 'digital'" v-show="activeSection === 'asset-inventory'" id="asset-inventory" class="mb-6" :asset-id="assetRecord.id" :groups="assetRecord.configurations ?? []" :variants="inventoryVariants ?? []" />
+        <div v-if="assetRecord.fulfillment_type !== 'digital' && activeSection === (guidedProduct ? 'asset-publishing' : 'asset-overview')" class="mb-6 rounded-xl border p-4 text-sm">
+            <p class="font-semibold">Shipping profile</p>
+            <p class="text-muted-foreground">Assign a reusable shipping profile in Shipping Management. Rates are not applied at checkout yet.</p>
+            <Link :href="`/admin/assets/shipping?asset=${assetRecord.id}`" class="mt-2 inline-block underline">Manage this product's shipping profile</Link>
+        </div>
+        <div v-show="activeSection === 'asset-overview' || (guidedProduct && activeSection === 'asset-publishing')" class="space-y-6">
+            <AssetHealthCard v-if="!guidedProduct" :health="assetRecord.health" />
 
         <form class="space-y-6" @submit.prevent="updateAsset">
-            <div class="grid gap-6 xl:grid-cols-2">
-                <FormSection :title="guidedProduct ? 'Product details' : 'Asset Details'" description="Customer-facing information and classification.">
+            <div class="grid gap-6" :class="{ 'xl:grid-cols-2': !guidedProduct }">
+                <FormSection v-show="!guidedProduct || activeSection === 'asset-overview'" id="asset-overview" :title="guidedProduct ? 'Product details' : 'Asset Details'" description="Customer-facing information and classification.">
                     <div :key="formRevision" class="grid gap-4 md:grid-cols-2">
                         <FormField v-model:ai-text="form.title" ai-field="Marketplace asset or product title" :ai-max-length="255" ai-single-line :ai-disabled="form.processing" label="Title" for-id="title" :error="form.errors.title"><Input id="title" v-model="form.title" /></FormField>
                         <FormField label="Creator" for-id="photographer"><Input id="photographer" v-model="form.photographer" /></FormField>
@@ -459,7 +632,7 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
                         <FormField class="md:col-span-2" label="Dominant Colors" for-id="dominant_colors" :error="form.errors.dominant_colors"><CreatableTagInput :key="`colors-${form.dominant_colors.join('|')}`" v-model="form.dominant_colors" :options="[]" /></FormField>
                     </div>
                 </FormSection>
-                <FormSection title="Publishing" description="Asset type, workflow, and public availability.">
+                <FormSection v-show="!guidedProduct || activeSection === 'asset-publishing'" id="asset-publishing" :title="guidedProduct ? 'Publishing & delivery settings' : 'Publishing'" description="Asset type, workflow, and public availability.">
                     <div class="space-y-4">
                         <FormField label="Asset Type" for-id="asset_type"><select id="asset_type" v-model="form.asset_type" class="h-10 w-full rounded-md border bg-background px-3 text-sm"><option v-for="option in assetTypes" :key="option.value" :value="option.value">{{ option.label }}</option></select></FormField>
                         <FormField label="Status" for-id="status"><select id="status" v-model="form.status" class="h-10 w-full rounded-md border bg-background px-3 text-sm"><option v-for="option in statuses" :key="option.value" :value="option.value">{{ option.label }}</option></select></FormField>
@@ -470,11 +643,12 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
                         <label class="flex gap-2 text-sm"><input v-model="form.is_ai_generated" type="checkbox" /> AI Generated</label>
                         <label class="flex items-start gap-2 text-sm"><input v-model="form.allows_quantity" type="checkbox" class="mt-0.5" /><span><span class="font-medium">Allow quantity selection</span><span class="mt-0.5 block text-xs text-muted-foreground">Enable this only when customers may order more than one unit.</span></span></label>
                         <FormField label="Fulfillment" for-id="fulfillment_type"><select id="fulfillment_type" v-model="form.fulfillment_type" class="h-10 w-full rounded-md border bg-background px-3 text-sm"><option v-for="option in fulfillmentTypes" :key="option.value" :value="option.value">{{ option.label }}</option></select></FormField>
-                        <label class="flex items-start gap-2 text-sm"><input v-model="form.collects_shipping_address" type="checkbox" class="mt-0.5" /><span><span class="font-medium">Collect shipping address</span><span class="mt-0.5 block text-xs text-muted-foreground">Show delivery-address fields on the public asset page and preserve the address with the cart and order.</span></span></label>
-                        <label v-if="form.collects_shipping_address" class="ml-6 flex items-start gap-2 text-sm"><input v-model="form.shipping_address_required" type="checkbox" class="mt-0.5" /><span><span class="font-medium">Shipping address is mandatory</span><span class="mt-0.5 block text-xs text-muted-foreground">Keep Add to Cart disabled until the customer completes the required address fields.</span></span></label>
+                        <label class="flex items-start gap-2 text-sm"><input v-model="form.collects_shipping_address" type="checkbox" class="mt-0.5" /><span><span class="font-medium">Collect shipping address</span><span class="mt-0.5 block text-xs text-muted-foreground">Collect delivery information at checkout and preserve the selected address with the order.</span></span></label>
+                        <label v-if="form.collects_shipping_address" class="ml-6 flex items-start gap-2 text-sm"><input v-model="form.shipping_address_required" type="checkbox" class="mt-0.5" /><span><span class="font-medium">Shipping address is mandatory</span><span class="mt-0.5 block text-xs text-muted-foreground">Require delivery-address fields before checkout can proceed.</span></span></label>
                     </div>
                 </FormSection>
             </div>
+            <p v-if="guidedProduct" class="text-xs text-muted-foreground">Save Product saves both Product details and Publishing &amp; delivery settings. Unsaved changes are retained when switching sections.</p>
             <FormActions :submit-label="guidedProduct ? 'Save Product' : 'Save Asset'" :processing="form.processing" @cancel="router.visit('/admin/assets')" />
         </form>
         </div>
@@ -488,14 +662,46 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
         >
             <div v-if="guidedProduct" class="mb-6 space-y-4 rounded-lg border p-4">
                 <h3 class="font-semibold">Customer product gallery</h3>
-                <ProductImageGallery :files="productImages" :title="assetRecord.title" :primary-id="assetRecord.primary_preview_file_id" />
+                <ProductImageGallery :files="productImages" :title="assetRecord.title" :primary-id="assetRecord.primary_preview_file_id" compact />
                 <p v-if="!productImages.length" class="text-sm text-muted-foreground">Upload product photos to show a dedicated product gallery.</p>
+                <div v-if="productImages.length" class="space-y-3">
+                    <p class="text-sm text-muted-foreground">Drag the handle or use the arrows to change gallery order. The primary preview opens first; the marketplace card crop is managed separately below. Changes save immediately except captions and alt text.</p>
+                    <p v-if="galleryError" role="alert" class="text-sm text-destructive">{{ galleryError }}</p>
+                    <p v-if="galleryBusy" role="status" class="text-sm text-muted-foreground">Saving gallery changes…</p>
+                    <div v-for="(photo, index) in productImages" :key="photo.id" class="rounded-lg border p-3" :class="draggedPhotoId === photo.id ? 'opacity-60' : ''" @dragover.prevent @drop.prevent="dropProductPhoto(photo)">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <button type="button" :draggable="!galleryLocked" :disabled="galleryLocked" class="cursor-grab rounded border px-2 py-3 text-muted-foreground disabled:cursor-not-allowed" :aria-label="`Drag image ${index + 1}`" @dragstart="startPhotoDrag(photo, $event)" @dragend="draggedPhotoId = null">⠿</button>
+                            <img :src="photo.preview_url ?? undefined" :alt="photo.alt_text || assetRecord.title" class="h-20 w-20 rounded bg-muted object-contain" />
+                            <div class="min-w-0 flex-1">
+                                <p class="break-all text-sm font-medium">{{ index + 1 }}. {{ photo.original_filename }}</p>
+                                <p v-if="photo.id === galleryPrimaryId" class="text-xs font-medium text-primary">{{ photo.is_primary_preview ? 'Primary image' : 'Default gallery image' }}</p>
+                                <p v-if="photo.caption" class="break-words text-xs text-muted-foreground">{{ photo.caption }}</p>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <Button type="button" variant="outline" size="sm" :disabled="galleryLocked || index === 0" aria-label="Move image earlier" @click="moveProductPhoto(photo.id, productImages[index - 1].id)">↑ Earlier</Button>
+                                <Button type="button" variant="outline" size="sm" :disabled="galleryLocked || index === productImages.length - 1" aria-label="Move image later" @click="moveProductPhoto(photo.id, productImages[index + 1].id)">↓ Later</Button>
+                                <Button type="button" variant="outline" size="sm" :disabled="galleryLocked || photo.is_primary_preview" @click="setPrimaryPhoto(photo)">Set as primary</Button>
+                                <Button type="button" variant="outline" size="sm" :disabled="galleryLocked" @click="editPhotoMetadata(photo)">Edit details</Button>
+                                <Button type="button" variant="outline" size="sm" class="text-destructive" :disabled="galleryLocked" @click="removeFile(photo)">Remove</Button>
+                            </div>
+                        </div>
+                        <form v-if="editingPhotoId === photo.id" class="mt-3 space-y-3 border-t pt-3" @submit.prevent="savePhotoMetadata(photo)">
+                            <label class="block text-sm">Caption<Input v-model="photoMetadata.caption" maxlength="500" class="mt-1" /></label>
+                            <label class="block text-sm">Alt text<Input v-model="photoMetadata.alt_text" maxlength="500" class="mt-1" /></label>
+                            <p v-for="(message, key) in photoMetadata.errors" :key="key" role="alert" class="text-sm text-destructive">{{ message }}</p>
+                            <div class="flex gap-2">
+                                <Button type="submit" :disabled="photoMetadata.processing">Save details</Button>
+                                <Button type="button" variant="outline" :disabled="photoMetadata.processing" @click="editingPhotoId = null">Cancel</Button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
                 <form class="space-y-3" @submit.prevent="uploadProductImages">
                     <label class="block text-sm font-medium" for="product-gallery-upload">Add product photos (JPG, PNG or WebP)</label>
-                    <input id="product-gallery-upload" ref="galleryInput" type="file" multiple accept="image/jpeg,image/png,image/webp" :disabled="galleryUpload.processing" @change="galleryUpload.files = Array.from(($event.target as HTMLInputElement).files ?? [])" />
-                    <p class="text-xs text-muted-foreground">These photos are not included as downloads. Use Media and downloads to reorder photos, select the primary preview, or edit captions and alt text.</p>
+                    <input id="product-gallery-upload" ref="galleryInput" type="file" multiple accept="image/jpeg,image/png,image/webp" :disabled="galleryLocked" @change="galleryUpload.files = Array.from(($event.target as HTMLInputElement).files ?? [])" />
+                    <p class="text-xs text-muted-foreground">These photos are not included as downloads. Newly uploaded photos appear here once previews are available.</p>
                     <p v-for="(message, key) in galleryUpload.errors" :key="key" role="alert" class="text-sm text-destructive">{{ message }}</p>
-                    <Button type="submit" :disabled="!galleryUpload.files.length || galleryUpload.processing">{{ galleryUpload.processing ? 'Uploading…' : 'Upload product photos' }}</Button>
+                    <Button type="submit" :disabled="!galleryUpload.files.length || galleryLocked">{{ galleryUpload.processing ? 'Uploading…' : 'Upload product photos' }}</Button>
                 </form>
             </div>
             <form class="space-y-5" @submit.prevent="saveMarketplaceImage">
@@ -632,6 +838,7 @@ const { enabled: featureEnabled } = useMarketplaceFeatures();
 
         <FormSection v-show="activeSection === 'asset-configuration'" id="asset-configuration" class="scroll-mt-24" title="Product Configuration" description="Optional customer choices such as size, color, resolution, language, or personalization.">
             <form class="space-y-6" @submit.prevent="saveConfigurations">
+                <p v-for="(error, key) in configurationForm.errors" :key="key" class="text-sm text-destructive" role="alert">{{ error }}</p>
                 <AssetConfigurationBuilder v-model="configurationForm.configurations" :display-types="configurationDisplayTypes" :templates="configurationTemplates" />
                 <div class="flex justify-end border-t pt-4"><Button type="submit" :disabled="configurationForm.processing">{{ configurationForm.processing ? 'Saving…' : 'Save Configuration' }}</Button></div>
             </form>

@@ -88,7 +88,7 @@ class CommerceDemoSeeder extends Seeder
         }
     }
 
-    private function file(Asset $asset, string $fixture, AssetFileRole $role, bool $downloadable, int $sort)
+    protected function file(Asset $asset, string $fixture, AssetFileRole $role, bool $downloadable, int $sort)
     {
         $source = database_path('seeders/assets/'.$fixture);
         $directory = 'assets/development/'.$asset->uuid.'/'.$role->value;

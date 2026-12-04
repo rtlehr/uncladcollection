@@ -471,7 +471,30 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
         Route::get('/assets/product-wizard', [AssetController::class, 'productWizard'])->middleware('permission:manage_images')->name('assets.product-wizard');
         Route::post('/assets/product-wizard', [AssetController::class, 'storeProduct'])->middleware('permission:manage_images')->name('assets.product-wizard.store');
 
+        Route::get('/assets/pickup', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'pickup'])->middleware('permission:manage_images')->name('pickup.index');
+        Route::post('/assets/pickup', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'savePickup'])->middleware('permission:manage_images')->name('pickup.store');
+        Route::put('/assets/pickup/{id}', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'savePickup'])->whereNumber('id')->middleware('permission:manage_images')->name('pickup.update');
+        Route::patch('/assets/{asset}/pickup', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'assignPickup'])->middleware('permission:manage_images')->name('pickup.assign');
+        Route::get('/assets/shipping', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'index'])->middleware('permission:manage_images')->name('shipping.index');
+        Route::post('/assets/shipping/zones', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'zone'])->middleware('permission:manage_images')->name('shipping.zones.store');
+        Route::put('/assets/shipping/zones/{id}', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'zone'])->whereNumber('id')->middleware('permission:manage_images')->name('shipping.zones.update');
+        Route::delete('/assets/shipping/zones/{id}', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'deleteZone'])->whereNumber('id')->middleware('permission:manage_images')->name('shipping.zones.destroy');
+        Route::post('/assets/shipping/profiles', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'profile'])->middleware('permission:manage_images')->name('shipping.profiles.store');
+        Route::put('/assets/shipping/profiles/{id}', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'profile'])->whereNumber('id')->middleware('permission:manage_images')->name('shipping.profiles.update');
+        Route::post('/assets/shipping/rates', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'rate'])->middleware('permission:manage_images')->name('shipping.rates.store');
+        Route::put('/assets/shipping/rates/{id}', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'rate'])->whereNumber('id')->middleware('permission:manage_images')->name('shipping.rates.update');
+        Route::patch('/assets/{asset}/shipping-profile', [\App\Http\Controllers\Admin\ShippingManagementController::class, 'assign'])->middleware('permission:manage_images')->name('shipping.assign');
+
+        Route::get('/assets/inventory', [\App\Http\Controllers\Admin\InventoryDashboardController::class, 'index'])->middleware('permission:manage_images')->name('inventory.index');
+        Route::get('/assets/inventory/export', [\App\Http\Controllers\Admin\InventoryDashboardController::class, 'export'])->middleware('permission:manage_images')->name('inventory.export');
+        Route::patch('/assets/{asset}/inventory/variants/{variant}/threshold', [\App\Http\Controllers\Admin\InventoryDashboardController::class, 'threshold'])->whereNumber('variant')->middleware('permission:manage_images')->name('inventory.threshold');
+        Route::post('/assets/{asset}/inventory/variants', [\App\Http\Controllers\Admin\ProductInventoryController::class, 'store'])->middleware('permission:manage_images')->name('assets.inventory.store');
+        Route::post('/assets/{asset}/inventory/variants/generate', [\App\Http\Controllers\Admin\ProductInventoryController::class, 'generate'])->middleware('permission:manage_images')->name('assets.inventory.generate');
+        Route::patch('/assets/{asset}/inventory/variants/{variant}', [\App\Http\Controllers\Admin\ProductInventoryController::class, 'update'])->whereNumber('variant')->middleware('permission:manage_images')->name('assets.inventory.update');
+        Route::post('/assets/{asset}/inventory/variants/{variant}/adjust', [\App\Http\Controllers\Admin\ProductInventoryController::class, 'adjust'])->whereNumber('variant')->middleware('permission:manage_images')->name('assets.inventory.adjust');
+        Route::post('/assets/{asset}/inventory/variants/{variant}/repair', [\App\Http\Controllers\Admin\ProductInventoryController::class, 'repair'])->whereNumber('variant')->middleware('permission:manage_images')->name('assets.inventory.repair');
         Route::get('/assets/{asset}/product-edit', [AssetController::class, 'editProduct'])->middleware('permission:manage_images')->name('assets.product-edit');
+        Route::post('/assets/{asset}/publish-product', [AssetController::class, 'publishProduct'])->middleware('permission:manage_images')->name('assets.publish-product');
         Route::patch('/assets/{asset}/product-price', [AssetController::class, 'updateProductPrice'])->middleware('permission:manage_images')->name('assets.product-price');
         Route::post('/assets/{asset}/duplicate-product', [AssetController::class, 'duplicateProduct'])->middleware('permission:manage_images')->name('assets.duplicate-product');
 
@@ -490,6 +513,9 @@ Route::middleware(['auth', 'verified', 'permission:view_admin'])
         Route::get('/orders', [AdminOrderController::class, 'index'])
             ->middleware('permission:manage_orders')
             ->name('orders.index');
+
+        Route::get('/orders/reservations', [AdminOrderController::class, 'reservations'])->middleware('permission:manage_orders')->name('orders.reservations');
+        Route::post('/orders/{order}/reconcile', [AdminOrderController::class, 'reconcile'])->middleware('permission:manage_orders')->name('orders.reconcile');
 
         Route::get('/orders/{order}', [AdminOrderController::class, 'show'])
             ->middleware('permission:manage_orders')

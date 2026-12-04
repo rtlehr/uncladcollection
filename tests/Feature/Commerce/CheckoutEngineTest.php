@@ -156,7 +156,7 @@ it('grants hybrid digital access without completing physical fulfillment', funct
     [$user, $asset] = checkoutEngineFixture();
     $asset->update(['fulfillment_type' => 'hybrid']);
     $engine = app(CheckoutEngine::class);
-    $plan = $engine->prepareCartCheckout($user, CartItem::where('user_id', $user->id)->get());
+    $plan = $engine->prepareCartCheckout($user, CartItem::where('user_id', $user->id)->get(), \App\Commerce\Fulfillment\ShippingAddress::fromInput(['full_name' => 'Test Customer', 'address_line_1' => '100 Example Road', 'city' => 'Winchester', 'region' => 'VA', 'postal_code' => '22601', 'country_code' => 'US']));
     $paid = $engine->markPaid($plan->order);
     expect($paid->fulfillment_status)->toBe(OrderFulfillmentStatus::New)
         ->and($paid->fulfilled_at)->toBeNull()
@@ -176,7 +176,7 @@ it('grants digital access immediately in a mixed order without fulfilling physic
     $physicalOffering->save();
     app(CartEngine::class)->addAssetLines($user, $physicalOffering, [['quantity' => 1, 'selections' => []]]);
     $engine = app(CheckoutEngine::class);
-    $plan = $engine->prepareCartCheckout($user, CartItem::where('user_id', $user->id)->get());
+    $plan = $engine->prepareCartCheckout($user, CartItem::where('user_id', $user->id)->get(), \App\Commerce\Fulfillment\ShippingAddress::fromInput(['full_name' => 'Test Customer', 'address_line_1' => '100 Example Road', 'city' => 'Winchester', 'region' => 'VA', 'postal_code' => '22601', 'country_code' => 'US']));
     $paid = $engine->markPaid($plan->order);
     expect($paid->items)->toHaveCount(2)
         ->and($paid->licenses)->toHaveCount(1)

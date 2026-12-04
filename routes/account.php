@@ -21,6 +21,13 @@ Route::middleware(['auth', 'verified'])
     ->name('account.')
     ->group(function (): void {
         Route::get('/', AccountDashboardController::class)->name('index');
+        Route::prefix('addresses')->name('addresses.')->middleware('block.impersonation')->group(function (): void {
+            Route::get('/', [\App\Http\Controllers\Account\ShippingAddressController::class, 'index'])->name('index');
+            Route::post('/', [\App\Http\Controllers\Account\ShippingAddressController::class, 'store'])->name('store');
+            Route::put('/{address}', [\App\Http\Controllers\Account\ShippingAddressController::class, 'update'])->whereNumber('address')->name('update');
+            Route::patch('/{address}/default', [\App\Http\Controllers\Account\ShippingAddressController::class, 'default'])->whereNumber('address')->name('default');
+            Route::delete('/{address}', [\App\Http\Controllers\Account\ShippingAddressController::class, 'destroy'])->whereNumber('address')->name('destroy');
+        });
         Route::get('/library', [PurchaseBrowseController::class, 'index'])->name('library.index');
         Route::get('/designs', [DesignProjectController::class, 'index'])->name('designs.index');
         Route::post('/designs', [DesignProjectController::class, 'storeBlank'])->middleware('block.impersonation')->name('designs.store-blank');

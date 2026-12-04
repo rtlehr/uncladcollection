@@ -8,6 +8,8 @@ use App\Models\Order;
 use App\Services\OrderFulfillmentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use App\Services\InventoryPaymentReconciliation;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,10 +51,36 @@ class AdminOrderController extends Controller
         ]);
     }
 
+    public function reservations(): Response
+    {
+        $rows = DB::table('product_stock_reservations as r')
+            ->join('orders as o', 'o.id', '=', 'r.order_id')
+            ->join('product_variants as v', 'v.id', '=', 'r.product_variant_id')
+            ->leftJoin('users as u', 'u.id', '=', 'o.user_id')
+            ->where('r.status', 'reserved')->orderBy('r.created_at')->orderBy('r.id')
+            ->select('r.id', 'r.order_id', 'r.quantity', 'r.created_at', 'o.order_number', 'o.status as order_status', 'v.sku', 'u.name as customer')->paginate(25);
+        return Inertia::render('Admin/Orders/Reservations', ['reservations' => $rows]);
+    }
+
+    public function reconcile(Request $request, Order $order, InventoryPaymentReconciliation $service): RedirectResponse
+    {
+        $data = $request->validate(['action' => ['required', 'in:reconcile,cancel']]);
+        $result = $service->run($order, $data['action'] === 'cancel', $request->user()->id);
+        return back()->with('success', match ($result) {
+            'paid' => 'Stripe payment verified; order and stock reconciled.',
+            'released' => 'Stripe expiration verified; inventory released.',
+            'open' => 'Checkout remains open. Inventory is still reserved.',
+            'already_resolved' => 'No outstanding reservation remains.',
+            default => 'Payment needs review. No unverified stock release was performed.',
+        });
+    }
+
     public function show(Order $order): Response
     {
         $order->load(['user','items.image','items.asset','items.licenseType','items.assetOffering','licenses.image','licenses.asset','licenses.licenseType','licenses.downloads','fulfillmentEvents.user']);
-        return Inertia::render('Admin/Orders/Show', ['order'=>$this->detail($order),'fulfillmentStatuses'=>$this->fulfillmentStatuses()]);
+        return Inertia::render('Admin/Orders/Show', ['order'=>$this->detail($order),'fulfillmentStatuses'=>array_values(array_filter($this->fulfillmentStatuses(), fn ($s) => isset($order->shipping_method_snapshot['pickup']) ? !in_array($s['value'], ['shipped','delivered'], true) : !in_array($s['value'], ['ready_for_pickup','collected'], true))),
+            'reservations'=>DB::table('product_stock_reservations as r')->join('product_variants as v','v.id','=','r.product_variant_id')->where('r.order_id',$order->id)->select('r.id','r.quantity','r.status','r.resolved_at','v.sku')->get(),
+            'reconciliationEvents'=>DB::table('inventory_reconciliation_events')->where('order_id',$order->id)->orderByDesc('id')->limit(30)->get()]);
     }
 
     public function updateFulfillment(Request $request, Order $order, OrderFulfillmentService $service): RedirectResponse
@@ -83,7 +111,7 @@ class AdminOrderController extends Controller
             'id'=>$order->id,'order_number'=>$order->order_number,'status'=>$order->status,
             'fulfillment_status'=>$order->fulfillment_status?->value ?? (string)$order->fulfillment_status,
             'subtotal_formatted'=>$order->subtotal_formatted,'total_formatted'=>$order->total_formatted,
-            'subtotal_cents'=>$order->subtotal_cents,'discount_cents'=>$order->discount_cents,'tax_cents'=>$order->tax_cents,'total_cents'=>$order->total_cents,'currency'=>$order->currency,
+            'subtotal_cents'=>$order->subtotal_cents,'discount_cents'=>$order->discount_cents,'shipping_cents'=>$order->shipping_cents,'shipping_method'=>$order->shipping_method_snapshot['name'] ?? null,'pickup'=>$order->shipping_method_snapshot['pickup'] ?? null,'tax_cents'=>$order->tax_cents,'total_cents'=>$order->total_cents,'currency'=>$order->currency,
             'payment_provider'=>$order->payment_provider,'payment_reference'=>$order->payment_reference,'stripe_checkout_session_id'=>$order->stripe_checkout_session_id,'stripe_payment_intent_id'=>$order->stripe_payment_intent_id,
             'shipping_carrier'=>$order->shipping_carrier,'tracking_number'=>$order->tracking_number,'fulfillment_notes'=>$order->fulfillment_notes,
             'paid_at'=>$order->paid_at?->format('Y-m-d H:i'),'refunded_at'=>$order->refunded_at?->format('Y-m-d H:i'),'canceled_at'=>$order->canceled_at?->format('Y-m-d H:i'),'shipped_at'=>$order->shipped_at?->format('Y-m-d H:i'),'delivered_at'=>$order->delivered_at?->format('Y-m-d H:i'),'fulfilled_at'=>$order->fulfilled_at?->format('Y-m-d H:i'),'created_at'=>$order->created_at?->format('Y-m-d H:i'),

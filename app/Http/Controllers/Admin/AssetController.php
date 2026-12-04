@@ -137,7 +137,7 @@ class AssetController extends Controller
                 'description_html' => app(\App\Services\ProductPresentationService::class)->sanitize($validated['description_html'] ?? null),
                 'product_specifications' => $validated['product_specifications'] ?? null,
                 'asset_type' => $validated['asset_type'],
-                'status' => $validated['status'],
+                'status' => $validated['status'] === AssetStatus::Published->value ? AssetStatus::Draft->value : $validated['status'],
                 'photographer' => $validated['photographer'] ?? null,
                 'sort_order' => $validated['sort_order'],
                 'is_active' => $request->boolean('is_active'),
@@ -213,7 +213,7 @@ class AssetController extends Controller
         });
 
         return redirect()->route($product === null ? 'admin.assets.edit' : 'admin.assets.product-edit', $asset)
-            ->with('success', $product === null ? 'Asset created and files uploaded successfully.' : 'Product draft created. Review file processing, pricing and options before publishing.');
+            ->with('success', $product === null ? 'Asset created and files uploaded successfully. Review readiness before publishing.' : 'Product draft created. Review file processing, pricing and options before publishing.');
     }
 
     public function duplicateProduct(Request $request, Asset $asset, \App\Services\ProductDuplicationService $service): RedirectResponse
@@ -264,15 +264,34 @@ class AssetController extends Controller
             ...$this->formOptions(),
             'assetRecord' => $this->formatAsset($asset, detailed: true),
             'guidedProduct' => $guided,
+            'inventoryVariants' => $guided && $asset->fulfillment_type?->requiresShipment() ? \App\Models\ProductVariant::where('asset_id', $asset->id)->with(['movements' => fn ($query) => $query->latest('id')->limit(10)])->orderBy('sku')->get()->each(function ($variant) use ($asset) {
+                $labels = $asset->configurationGroups()->withTrashed()->with(['values' => fn ($query) => $query->withTrashed()->whereIn('id', $variant->option_value_ids)])->get()
+                    ->flatMap(fn ($group) => $group->values->mapWithKeys(fn ($value) => [$value->id => $group->name.': '.$value->label]));
+                $variant->setAttribute('historical_option_labels', $labels->all());
+            }) : [],
+            'publishingReadiness' => app(\App\Services\ProductPublishingService::class)->summarize($asset),
+            'previewDescription' => app(\App\Services\ProductPresentationService::class)->sanitize($asset->description_html),
             'licenseTypes' => LicenseType::query()->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'description', 'price_cents', 'image_unit_price_cents', 'video_unit_price_cents', 'minimum_price_cents', 'currency', 'download_limit', 'expires_after_days']),
         ]);
+    }
+
+    public function publishProduct(Asset $asset, \App\Services\ProductPublishingService $service): RedirectResponse
+    {
+        DB::transaction(function () use ($asset, $service): void {
+            $current = Asset::query()->lockForUpdate()->findOrFail($asset->id);
+            $service->assertReady($current);
+            $current->update(['status' => AssetStatus::Published, 'is_active' => true, 'published_at' => now()]);
+        });
+
+        return back()->with('success', 'Product published successfully.');
     }
 
     public function update(Request $request, Asset $asset, AssetTagService $tagService): RedirectResponse
     {
         $validated = $this->validateAsset($request, requireFiles: false, asset: $asset);
 
-        $asset->update([
+        $wasPublished = $asset->status === AssetStatus::Published && $asset->is_active;
+        $asset->fill([
             'collection_id' => $validated['collection_id'] ?? null,
             'title' => $validated['title'],
             'slug' => $this->uniqueSlug($validated['title'], $asset->id),
@@ -297,6 +316,11 @@ class AssetController extends Controller
             'shipping_address_required' => $request->boolean('collects_shipping_address')
                 && $request->boolean('shipping_address_required'),
         ]);
+
+        if (! $wasPublished && $asset->status === AssetStatus::Published && $asset->is_active) {
+            app(\App\Services\ProductPublishingService::class)->assertReady($asset);
+        }
+        $asset->save();
 
         $tagService->syncNames($asset, $validated['tag_names'] ?? []);
 
@@ -679,6 +703,8 @@ class AssetController extends Controller
     {
         return [
             'configurations' => ['nullable', 'array', 'max:30'],
+            'configurations.*.id' => ['nullable', 'integer', 'min:1'],
+            'configurations.*.values.*.id' => ['nullable', 'integer', 'min:1'],
             'configurations.*.name' => ['required', 'string', 'max:255'],
             'configurations.*.code' => ['nullable', 'string', 'max:255'],
             'configurations.*.display_type' => ['required', Rule::enum(AssetConfigurationDisplayType::class)],
@@ -888,8 +914,8 @@ class AssetController extends Controller
                     'image_path' => $value->image_path,
                     'is_default' => $value->is_default,
                     'is_active' => $value->is_active,
-                    'price_adjustment_cents' => (int) ($value->rules->firstWhere('rule_type.value', 'fixed_adjustment')?->amount_cents ?? $value->rules->first()?->amount_cents ?? 0),
-                    'currency' => $value->rules->first()?->currency ?? 'USD',
+                    'price_adjustment_cents' => (int) ($value->rules->whereNull('asset_offering_id')->firstWhere('rule_type.value', 'fixed_adjustment')?->amount_cents ?? 0),
+                    'currency' => $value->rules->whereNull('asset_offering_id')->firstWhere('rule_type.value', 'fixed_adjustment')?->currency ?? 'USD',
                 ])->values(),
             ])->values();
         }

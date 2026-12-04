@@ -38,6 +38,8 @@ class AreaDashboardController extends Controller
             ['label' => 'Files', 'value' => AssetFile::query()->count()],
             ['label' => 'Collections', 'value' => Collection::query()->count()],
         ], [
+            ['title' => 'Shipping Management', 'description' => 'Configure shipping zones, profiles, and rates.', 'href' => '/admin/assets/shipping'],
+            ['title' => 'Inventory Management', 'description' => 'Review stock, reservations, and low-stock merchandise.', 'href' => '/admin/assets/inventory'],
             ['title' => 'Assets', 'description' => 'Create, review, publish, and maintain marketplace assets.', 'href' => '/admin/assets'],
             ['title' => 'Collections', 'description' => 'Organize related assets into public collections.', 'href' => '/admin/collections'],
             ['title' => 'Configuration Library', 'description' => 'Manage reusable asset configuration templates.', 'href' => '/admin/configuration-templates'],
@@ -147,7 +149,7 @@ class AreaDashboardController extends Controller
     {
         $features = app(\App\Services\MarketplaceFeatureService::class);
         $visible = fn (array $item): bool => $features->allowsPath(parse_url($item['href'], PHP_URL_PATH) ?: '/');
-        $links = array_values(array_filter($links, $visible));
+        $links = array_values(array_filter($links, fn ($item) => $visible($item) && (!in_array($item['href'], ['/admin/assets/inventory', '/admin/assets/shipping'], true) || request()->user()?->hasPermission('manage_images'))));
         $activity = array_values(array_filter($activity, $visible));
 
         return Inertia::render('Admin/Dashboards/Area', [

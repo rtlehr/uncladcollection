@@ -6,6 +6,8 @@ use App\Commerce\Cart\CartEngine;
 use App\Commerce\Fulfillment\ShippingAddress;
 use App\Enums\AssetFulfillmentType;
 use App\Models\CartItem;
+use App\Models\Asset;
+use App\Services\ProductStockReservationService;
 use App\Models\License;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -26,7 +28,7 @@ final class CheckoutEngine
     ) {}
 
     /** @param Collection<int, CartItem> $cartItems */
-    public function prepareCartCheckout(User $user, Collection $cartItems): CheckoutPlan
+    public function prepareCartCheckout(User $user, Collection $cartItems, ?ShippingAddress $address = null, ?string $shippingMethod = null, ?int $quotedTotal = null, ?int $pickupLocationId = null): CheckoutPlan
     {
         if ($cartItems->isEmpty()) {
             throw ValidationException::withMessages(['cart' => 'Your cart is empty.']);
@@ -41,7 +43,13 @@ final class CheckoutEngine
             'assetOffering.pricingTiers',
         ]);
 
-        $this->validateCart($user, $cartItems);
+        if (! config('shipping.enabled') && config('shipping.preview_enabled') && $cartItems->contains(fn ($item) => $item->asset?->fulfillment_type?->requiresShipment())) {
+            throw ValidationException::withMessages(['cart'=>'Physical checkout is disabled during shipping preview.']);
+        }
+
+        $this->applyShippingAddress($cartItems, $address, $pickupLocationId !== null);
+        $this->validateCart($user, $cartItems, $pickupLocationId !== null);
+        app(\App\Services\ProductAvailabilityService::class)->assertCart($cartItems);
         $this->repriceAssetGroups($user, $cartItems);
 
         $cartItems = CartItem::query()
@@ -57,13 +65,41 @@ final class CheckoutEngine
             ->whereIn('id', $cartItems->pluck('id'))
             ->get();
 
+        app(\App\Services\ProductAvailabilityService::class)->assertCart($cartItems);
+
         $currencies = $cartItems->pluck('currency')->map(fn ($value) => strtoupper((string) $value))->unique();
         if ($currencies->count() !== 1) {
             throw ValidationException::withMessages(['cart' => 'All cart items must use the same currency.']);
         }
 
-        $order = DB::transaction(function () use ($user, $cartItems): Order {
+        $order = DB::transaction(function () use ($user, $cartItems, $address, $shippingMethod, $quotedTotal, $pickupLocationId): Order {
+            // Serialize checkout attempts with configuration and inventory changes.
+            $assetIds = $cartItems->pluck('asset_id')->filter()->unique()->sort()->values();
+            $assets = Asset::query()->whereIn('id', $assetIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            foreach ($cartItems as $item) {
+                if ($item->asset_id) $item->setRelation('asset', $assets->get($item->asset_id));
+            }
+            $this->applyShippingAddress($cartItems, $address, $pickupLocationId !== null);
+            $this->validateCart($user, $cartItems, $pickupLocationId !== null);
+            app(\App\Services\ProductAvailabilityService::class)->assertCart($cartItems);
             $subtotal = (int) $cartItems->sum(fn (CartItem $item) => (int) ($item->line_total_cents ?? $item->price_cents));
+
+            $shipping = null;
+            if ($pickupLocationId !== null) {
+                $shipping = app(\App\Services\LocalPickupService::class)->snapshot($cartItems, $pickupLocationId);
+                if ($quotedTotal !== $subtotal) throw ValidationException::withMessages(['shipping' => 'Your order price has changed. Review the updated total before continuing.']);
+            } elseif (config('shipping.enabled') && $cartItems->contains(fn ($item) => $item->asset?->fulfillment_type?->requiresShipment())) {
+                if (! $address || ! $shippingMethod) {
+                    throw ValidationException::withMessages(['shipping' => 'Select a shipping address and method.']);
+                }
+                $shipping = collect(app(\App\Services\ShippingQuoteService::class)->quote($cartItems, $address->region))->firstWhere('code', $shippingMethod);
+                if (! $shipping) {
+                    throw ValidationException::withMessages(['shipping' => 'The selected shipping method is no longer available. Select another method.']);
+                }
+                if ($quotedTotal !== $subtotal + $shipping['cost_cents']) {
+                    throw ValidationException::withMessages(['shipping' => 'Your order price has changed. Review the updated total before continuing.']);
+                }
+            }
 
             $order = Order::create([
                 'user_id' => $user->id,
@@ -73,10 +109,12 @@ final class CheckoutEngine
                 'subtotal_cents' => $subtotal,
                 'discount_cents' => 0,
                 'tax_cents' => 0,
-                'total_cents' => $subtotal,
+                'shipping_cents' => $shipping['cost_cents'] ?? 0,
+                'shipping_method_snapshot' => $shipping,
+                'total_cents' => $subtotal + ($shipping['cost_cents'] ?? 0),
                 'currency' => strtoupper((string) $cartItems->first()->currency),
                 'payment_provider' => Order::PAYMENT_PROVIDER_STRIPE,
-                'checkout_snapshot' => $this->snapshots->order($cartItems),
+                'checkout_snapshot' => [...$this->snapshots->order($cartItems), 'shipping_method' => $shipping],
                 'checkout_locked_at' => now(),
                 'metadata' => ['cart_item_ids' => $cartItems->pluck('id')->values()->all()],
             ]);
@@ -85,8 +123,9 @@ final class CheckoutEngine
                 $this->createOrderItem($order, $cartItem);
             }
 
+            app(ProductStockReservationService::class)->reserve($order->load('items'));
             return $order->load(['items.asset', 'items.assetOffering', 'items.image', 'items.licenseType']);
-        });
+        }, attempts: 3);
 
         $lineItems = $order->items->map(fn (OrderItem $item): array => [
             'quantity' => (int) $item->quantity,
@@ -107,6 +146,17 @@ final class CheckoutEngine
             ],
         ])->values()->all();
 
+        if ($order->shipping_cents > 0) {
+            $lineItems[] = [
+                'quantity' => 1,
+                'price_data' => [
+                    'currency' => strtolower($order->currency),
+                    'unit_amount' => $order->shipping_cents,
+                    'product_data' => ['name' => 'Shipping - '.$order->shipping_method_snapshot['name']],
+                ],
+            ];
+        }
+
         return new CheckoutPlan(
             order: $order,
             lineItems: $lineItems,
@@ -125,6 +175,10 @@ final class CheckoutEngine
                 return $locked->load(['items', 'licenses']);
             }
 
+            if ($locked->status === Order::STATUS_CANCELED && app(ProductStockReservationService::class)->hasReservations($locked)) {
+                throw new \LogicException('Payment received for canceled inventory order '.$locked->id.'. Reconciliation required.');
+            }
+
             if (! in_array($locked->status, [Order::STATUS_PENDING, Order::STATUS_FAILED], true)) {
                 return $locked->load(['items', 'licenses']);
             }
@@ -132,6 +186,7 @@ final class CheckoutEngine
             $locked->loadMissing(['items.licenseType', 'items.image', 'items.asset', 'items.assetOffering.licenseType']);
             $digitalOnly = $locked->items->isNotEmpty()
                 && $locked->items->every(fn (OrderItem $item) => $item->grantsDigitalEntitlement() && ! $item->requiresPhysicalFulfillment());
+            app(ProductStockReservationService::class)->resolve($locked, true);
             $locked->update([
                 'status' => Order::STATUS_PAID,
                 'fulfillment_status' => $digitalOnly ? OrderFulfillmentStatus::Fulfilled->value : OrderFulfillmentStatus::New->value,
@@ -161,8 +216,34 @@ final class CheckoutEngine
         }, attempts: 3);
     }
 
+    /** Only call after a definitive provider failure or expiration. */
+    public function closeUnpaid(Order $order, bool $expired): void
+    {
+        DB::transaction(function () use ($order, $expired): void {
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($locked->status, [Order::STATUS_PENDING, Order::STATUS_FAILED], true)) return;
+            app(ProductStockReservationService::class)->resolve($locked, false);
+            $locked->update([
+                'status' => $expired ? Order::STATUS_CANCELED : Order::STATUS_FAILED,
+                'canceled_at' => $expired ? now() : null,
+            ]);
+        }, attempts: 3);
+    }
+
+    /** Apply checkout address to in-memory snapshots only, never to cart merge keys. */
+    private function applyShippingAddress(Collection $cartItems, ?ShippingAddress $address, bool $pickup = false): void
+    {
+        foreach ($cartItems as $item) {
+            if ($pickup || ! $item->asset?->fulfillment_type?->requiresShipment()) {
+                $item->shipping_address_snapshot = null;
+            } elseif ($address !== null) {
+                $item->shipping_address_snapshot = [...$address->toArray(), 'snapshot_version' => 1];
+            }
+        }
+    }
+
     /** @param Collection<int, CartItem> $cartItems */
-    private function validateCart(User $user, Collection $cartItems): void
+    private function validateCart(User $user, Collection $cartItems, bool $pickup = false): void
     {
         foreach ($cartItems as $item) {
             if ($item->asset_id) {
@@ -174,7 +255,7 @@ final class CheckoutEngine
                     throw ValidationException::withMessages(['cart' => 'A cart offering no longer belongs to its asset.']);
                 }
 
-                if ($item->asset->collects_shipping_address && $item->asset->shipping_address_required && ! ShippingAddress::fromInput((array) $item->shipping_address_snapshot)->isComplete()) {
+                if (! $pickup && $item->asset->fulfillment_type?->requiresShipment() && (! ShippingAddress::fromInput((array) $item->shipping_address_snapshot)->isComplete() || ($item->shipping_address_snapshot['country_code'] ?? null) !== 'US')) {
                     throw ValidationException::withMessages(['cart' => 'A mandatory shipping address is missing from one or more products.']);
                 }
             } else {
@@ -211,6 +292,19 @@ final class CheckoutEngine
         $unit = (int) ($cartItem->final_unit_price_cents ?? $cartItem->price_cents);
         $total = (int) ($cartItem->line_total_cents ?? ($unit * $quantity));
 
+        $configuration = $cartItem->configuration_snapshot;
+        if ($cartItem->asset) {
+            $availability = app(\App\Services\ProductAvailabilityService::class);
+            $variant = $availability->match($availability->catalog($cartItem->asset), (array) ($configuration['selections'] ?? []));
+            if (isset($configuration['inventory_variant_id']) && (int) $configuration['inventory_variant_id'] !== ($variant['id'] ?? null)) {
+                throw ValidationException::withMessages(['cart' => 'A product configuration has changed. Select it again.']);
+            }
+            if ($variant) {
+                $configuration['inventory_variant_id'] = $variant['id'];
+                $configuration['inventory_sku'] = $variant['sku'];
+            }
+        }
+
         return OrderItem::create([
             'order_id' => $order->id,
             'image_id' => $cartItem->image_id,
@@ -229,7 +323,7 @@ final class CheckoutEngine
             'offering_name' => $cartItem->assetOffering?->name,
             'license_terms' => $licenseType?->usage_terms,
             'configuration_hash' => $cartItem->configuration_hash,
-            'configuration_snapshot' => $cartItem->configuration_snapshot,
+            'configuration_snapshot' => $configuration,
             'shipping_address_snapshot' => $cartItem->shipping_address_snapshot,
             'pricing_snapshot' => $cartItem->pricing_snapshot,
             'included_asset_files_snapshot' => $cartItem->asset?->fulfillment_type === AssetFulfillmentType::Physical

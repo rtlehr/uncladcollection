@@ -26,6 +26,11 @@ class OrderObserver implements ShouldHandleEventsAfterCommit
         };
 
         if (! $details) return;
+        $pickup = $order->shipping_method_snapshot['pickup'] ?? null;
+        $shippingMessage = $pickup
+            ? 'Local pickup (free): '.$pickup['name'].' — '.$pickup['address'].'. '.($pickup['hours'] ?? '').' '.($pickup['instructions'] ?? '').' Wait for your ready-for-pickup notification.'
+            : ($order->shipping_method_snapshot ? 'Shipping: '.$order->shipping_method_snapshot['name'].' ($'.number_format($order->shipping_cents / 100, 2).').' : '');
+        if ($order->status === Order::STATUS_PAID && $shippingMessage !== '') $details[1] .= ' '.$shippingMessage;
         $this->notifications->send(
             $order->user,
             'orders',
@@ -38,6 +43,7 @@ class OrderObserver implements ShouldHandleEventsAfterCommit
             [
                 'order_number' => $order->order_number,
                 'order_total' => $order->total_formatted,
+                'order_shipping' => $shippingMessage,
                 'order_status' => str($order->status)->replace('_', ' ')->title()->toString(),
                 'order_message' => $details[1],
                 'order_url' => route('account.orders.show', $order),

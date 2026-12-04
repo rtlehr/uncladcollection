@@ -42,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('cms-forms/*', 'cms-documents/metadata', 'admin/cms-documents/catalog')
                 || $request->is('api/*')
+                || $request->is('cart/shipping-quote')
                 || ($request->is('admin/communications/email-templates/*') && $request->expectsJson() && ! $request->header('X-Inertia'))
                 || $request->is('admin/ai-content/field-assistance', 'admin/ai-content/image-field-assistance', 'support/ai-assistance')
                 || $request->is('admin/cms-media', 'admin/cms-media/*', 'admin/cms-style-presets', 'admin/cms-style-presets/*', 'admin/cms-templates', 'admin/cms-templates/*'),

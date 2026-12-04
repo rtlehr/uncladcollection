@@ -390,3 +390,30 @@ Artisan::command('ai:prune-usage {--apply : Permanently delete expired usage rec
     return 0;
 })->purpose('Prune AI usage records according to the saved retention policy');
 Schedule::command('ai:prune-usage --apply')->dailyAt('04:10')->withoutOverlapping();
+
+Artisan::command('inventory:reconcile {--limit=100} {--order=}', function (): int {
+    $query = \App\Models\Order::query()->whereExists(fn ($q) => $q->selectRaw('1')->from('product_stock_reservations as r')->whereColumn('r.order_id', 'orders.id')->where('r.status', 'reserved'));
+    if ($this->option('order')) $query->whereKey((int) $this->option('order'));
+    else $query->where('created_at', '<=', now()->subMinutes(40))->whereNotNull('stripe_checkout_session_id');
+    $orders = $query->orderBy('id')->limit(max(1, min(500, (int) $this->option('limit'))))->get();
+    $failed = false;
+    foreach ($orders as $order) {
+        $result = app(\App\Services\InventoryPaymentReconciliation::class)->run($order);
+        $this->line($order->order_number.': '.$result);
+        $failed = $failed || in_array($result, ['verification_failed', 'review_required'], true);
+    }
+    return $failed ? 1 : 0;
+})->purpose('Verify outstanding inventory reservations against Stripe without expiring open sessions');
+
+if (config('stripe.reconcile_inventory', false)) {
+    Schedule::command('inventory:reconcile')->everyTenMinutes()->withoutOverlapping();
+}
+
+Artisan::command('inventory:check-low-stock', function (): int {
+    $count = app(\App\Services\InventoryLowStockAlerts::class)->run();
+    $this->info("Created low-stock alerts for {$count} SKU(s).");
+    return 0;
+})->purpose('Notify inventory administrators once per observed low-stock episode');
+if (config('inventory.low_stock_notifications')) {
+    Schedule::command('inventory:check-low-stock')->everyTenMinutes()->withoutOverlapping();
+}

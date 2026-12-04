@@ -12,7 +12,7 @@ class MarketplaceOperationsService
     {
         $rows = $this->orderRows($period, $filters);
         $paid = $rows->where('status', Order::STATUS_PAID);
-        $completed = $rows->filter(fn (array $row) => in_array($row['fulfillment_status'], ['delivered', 'fulfilled'], true));
+        $completed = $rows->filter(fn (array $row) => in_array($row['fulfillment_status'], ['delivered', 'collected', 'fulfilled'], true));
 
         return [
             'summary' => [

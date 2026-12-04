@@ -45,6 +45,7 @@ class Asset extends Model
             'is_ai_generated' => 'boolean',
             'allows_quantity' => 'boolean',
             'fulfillment_type' => AssetFulfillmentType::class,
+            'pickup_enabled' => 'boolean',
             'collects_shipping_address' => 'boolean',
             'shipping_address_required' => 'boolean',
             'downloads_count' => 'integer',
@@ -57,6 +58,7 @@ class Asset extends Model
             'dominant_colors' => 'array',
             'detected_objects' => 'array',
             'presentation_images' => 'array',
+            'inventory_group_ids' => 'array',
             'primary_preview_file_id' => 'integer',
             'poster_file_id' => 'integer',
         ];

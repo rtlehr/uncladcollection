@@ -73,6 +73,9 @@ function duplicateProduct(): void {
             description="Manage digital, physical and hybrid products and their processing state."
         />
 
+        <Button variant="outline" @click="router.visit('/admin/assets/inventory')">Inventory Management</Button>
+        <Button variant="outline" @click="router.visit('/admin/assets/shipping')">Shipping Management</Button>
+
         <div class="flex flex-wrap gap-3 rounded-xl border p-4">
             <input
                 v-model="search"

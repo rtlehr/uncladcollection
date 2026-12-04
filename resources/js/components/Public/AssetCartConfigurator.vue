@@ -19,8 +19,6 @@ import AssetConfigurationSelector from './AssetConfigurationSelector.vue';
 import AssetFormatBadge from './AssetFormatBadge.vue';
 import AssetFulfillmentBadge from './AssetFulfillmentBadge.vue';
 import AssetOfferingCard from './AssetOfferingCard.vue';
-import AssetShippingAddress from './AssetShippingAddress.vue';
-import type {ShippingAddressPayload} from './AssetShippingAddress.vue';
 
 
 type DraftLine = {
@@ -54,8 +52,6 @@ const offeringId = ref<number | null>(props.offerings[0]?.id ?? null);
 const quantity = ref(1);
 const lines = ref<DraftLine[]>([]);
 const processing = ref(false);
-const shippingAddress = ref<ShippingAddressPayload | null>(null);
-const shippingAddressValid = ref(!props.shippingAddressRequired);
 
 const current = reactive({
     selections: {} as Record<string, unknown>,
@@ -114,7 +110,7 @@ const canAddConfiguration = computed(() => {
 });
 
 const canSubmit = computed(() => {
-    if (!offering.value || processing.value || !shippingAddressValid.value) {
+    if (!offering.value || processing.value) {
         return false;
     }
 
@@ -347,11 +343,6 @@ function removeLine(id: number): void {
     lines.value = lines.value.filter((line) => line.id !== id);
 }
 
-function receiveShippingAddress(payload: { address: ShippingAddressPayload; valid: boolean }): void {
-    shippingAddress.value = payload.address;
-    shippingAddressValid.value = payload.valid;
-}
-
 function submit(): void {
     if (!canSubmit.value || !offering.value) {
         return;
@@ -391,7 +382,7 @@ function submit(): void {
         {
             asset_offering_id: offering.value.id,
             lines: submittedLines,
-            shipping_address: props.collectShippingAddress ? shippingAddress.value : null,
+
         } as any,
         {
             preserveScroll: true,
@@ -639,41 +630,7 @@ watch(offering, (selected) => {
                         </div>
                     </section>
 
-                    <section v-if="collectShippingAddress">
-                        <div>
-                            <p
-                                class="flex items-center gap-3 text-sm font-semibold"
-                            >
-                                <span
-                                    class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--brand-primary)] text-xs text-white"
-                                >
-                                    {{ needsConfigurationBuilder ? 3 : 2 }}
-                                </span>
-                                Shipping information
-                            </p>
-
-                            <p
-                                class="mt-2 pl-10 text-sm text-stone-500"
-                            >
-                                {{
-                                    shippingAddressRequired
-                                        ? 'A complete shipping address is required for this product.'
-                                        : 'Shipping information is optional for this product.'
-                                }}
-                            </p>
-                        </div>
-
-                        <div class="mt-5">
-                            <AssetShippingAddress
-                                :required="
-                                    shippingAddressRequired
-                                "
-                                @change="
-                                    receiveShippingAddress
-                                "
-                            />
-                        </div>
-                    </section>
+                    <p v-if="collectShippingAddress" class="text-sm text-stone-500">Shipping address will be selected in your shopping cart.</p>
 
                     <section
                         v-if="
@@ -1045,11 +1002,7 @@ watch(offering, (selected) => {
                             class="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
                         >
                             Complete all mandatory product
-                            options{{
-                                shippingAddressRequired
-                                    ? ' and shipping fields'
-                                    : ''
-                            }}
+                            options
                             to enable Add to Cart.
                         </div>
 

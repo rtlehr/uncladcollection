@@ -186,6 +186,7 @@ class EmailTemplateController extends Controller
             'account_url' => url('/account'),
             'order_number' => 'ORDER-10001',
             'order_total' => '$49.00',
+            'order_shipping' => 'Shipping: Standard ($6.99).',
             'order_url' => url('/account/purchases'),
             'asset_title' => 'Sample Collection Asset',
             'license_name' => 'Commercial Use',

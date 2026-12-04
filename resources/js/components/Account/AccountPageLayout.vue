@@ -3,7 +3,7 @@ import { useMarketplaceFeatures } from '@/composables/useMarketplaceFeatures';
 const { enabled: featureEnabled } = useMarketplaceFeatures();
 
 import { Link, usePage } from '@inertiajs/vue3';
-import { Bell, Heart, Images, LibraryBig, LockKeyhole, LifeBuoy, PackageSearch, ShieldCheck, UserRound } from '@lucide/vue';
+import { Bell, Heart, Images, LibraryBig, LockKeyhole, LifeBuoy, MapPin, PackageSearch, ShieldCheck, UserRound } from '@lucide/vue';
 import { computed } from 'vue';
 import PublicPageLayout from '@/components/Public/PublicPageLayout.vue';
 
@@ -14,6 +14,7 @@ const items = [
     { label: 'Overview', href: '/account', icon: UserRound },
     { label: 'My Library', href: '/account/library', icon: LibraryBig },
     { label: 'My Orders', href: '/account/orders', icon: PackageSearch },
+    { label: 'Shipping addresses', href: '/account/addresses', icon: MapPin },
     { label: 'My Designs', href: '/account/designs', icon: Images },
     { label: 'Wish Lists', href: '/account/wish-lists', icon: Heart },
     { label: 'Profile', href: '/settings/profile', icon: UserRound },

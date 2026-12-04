@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Commerce\Checkout\CheckoutEngine;
+use App\Commerce\Fulfillment\ShippingAddress;
 use App\Models\CartItem;
 use App\Models\Image;
 use App\Models\LicenseType;
@@ -78,15 +79,17 @@ class StripeCheckoutService
     }
 
     /** @param Collection<int, CartItem> $cartItems */
-    public function createCartCheckoutSession(User $user, Collection $cartItems): Session
+    public function createCartCheckoutSession(User $user, Collection $cartItems, ?ShippingAddress $address = null, ?string $shippingMethod = null, ?int $quotedTotal = null, ?int $pickupLocationId = null): Session
     {
-        $plan = $this->checkoutEngine->prepareCartCheckout($user, $cartItems);
+        $plan = $this->checkoutEngine->prepareCartCheckout($user, $cartItems, $address, $shippingMethod, $quotedTotal, $pickupLocationId);
 
         try {
             $session = Session::create([
                 'mode' => 'payment',
                 'customer_email' => $user->email,
                 'line_items' => $plan->lineItems,
+                // Stripe requires at least 30 minutes; allow a small clock/network margin.
+                ...(app(ProductStockReservationService::class)->hasReservations($plan->order) ? ['expires_at' => now()->addMinutes(35)->timestamp] : []),
                 'success_url' => url('/checkout/success?session_id={CHECKOUT_SESSION_ID}'),
                 'cancel_url' => url('/cart'),
                 'metadata' => $plan->metadata,
@@ -94,7 +97,16 @@ class StripeCheckoutService
                 'idempotency_key' => $this->idempotencyKey($plan->order),
             ]);
         } catch (Throwable $exception) {
-            $plan->order->update(['status' => Order::STATUS_FAILED]);
+            // A timeout or transport error can still leave a payable remote session.
+            // Only release on a definitive request rejection; otherwise retain the hold.
+            if ($exception instanceof \Stripe\Exception\InvalidRequestException) {
+                $this->checkoutEngine->closeUnpaid($plan->order, false);
+            } elseif (! app(ProductStockReservationService::class)->hasReservations($plan->order)) {
+                $plan->order->update(['status' => Order::STATUS_FAILED]);
+            } else {
+                report($exception);
+                throw ValidationException::withMessages(['cart' => 'Payment session could not be confirmed. Stock remains reserved until payment status is verified. Please contact support before retrying.']);
+            }
 
             throw $exception;
         }

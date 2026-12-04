@@ -20,7 +20,13 @@ export interface PublicAssetOffering {
     pricing_tiers: PublicAssetPricingTier[];
 }
 
+export interface PublicInventory {
+    tracked: boolean; valid: boolean; groups: string[];
+    variants: { selections: Record<string, string> | []; active: boolean; mode: string; available: number | null }[];
+}
+
 export interface PublicAsset {
+    inventory?: PublicInventory;
     description_html?: string | null;
     product_specifications?: string | null;
     keywords: string[];

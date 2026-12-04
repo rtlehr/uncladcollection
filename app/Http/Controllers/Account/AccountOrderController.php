@@ -41,6 +41,9 @@ class AccountOrderController extends Controller
             'order' => array_merge($this->summary($order), [
                 'subtotal_formatted' => '$'.number_format($order->subtotal_cents / 100, 2),
                 'discount_formatted' => '$'.number_format($order->discount_cents / 100, 2),
+                'shipping_formatted' => '$'.number_format($order->shipping_cents / 100, 2),
+                'shipping_method' => $order->shipping_method_snapshot['name'] ?? null,
+                'pickup' => $order->shipping_method_snapshot['pickup'] ?? null,
                 'tax_formatted' => '$'.number_format($order->tax_cents / 100, 2),
                 'shipping_carrier' => $order->shipping_carrier,
                 'tracking_number' => $order->tracking_number,

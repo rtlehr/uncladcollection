@@ -96,6 +96,8 @@ function sortBy(column: string) {
             description="View customer image license purchases."
         />
 
+        <Button variant="outline" as-child><Link href="/admin/orders/reservations">Inventory reservations</Link></Button>
+
         <FilterToolbar :columns="3" compact>
             <SearchToolbar
                 v-model="search"

@@ -8,6 +8,7 @@ use App\Commerce\Pricing\PricingEngine;
 use App\Models\AssetOffering;
 use App\Models\CartItem;
 use App\Models\User;
+use App\Services\ProductAvailabilityService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -46,6 +47,13 @@ class CartEngine
                     "lines.$index.selections",
                 );
 
+                $inventory = app(ProductAvailabilityService::class);
+                $variant = $inventory->match($inventory->catalog($offering->asset), $selection->values());
+                $configuration = $this->snapshots->configuration($selection);
+                if ($variant) {
+                    $configuration['inventory_variant_id'] = $variant['id'];
+                }
+
                 $item = CartItem::query()->firstOrNew([
                     'user_id' => $user->id,
                     'asset_id' => $offering->asset_id,
@@ -54,6 +62,9 @@ class CartEngine
                     'shipping_address_hash' => $shippingAddress?->hash(),
                 ]);
 
+                if ($item->exists && isset($item->configuration_snapshot['inventory_variant_id']) && (int) $item->configuration_snapshot['inventory_variant_id'] !== ($variant['id'] ?? null)) {
+                    throw ValidationException::withMessages(['cart' => 'The existing cart configuration has changed. Remove it before adding this product again.']);
+                }
                 $newQuantity = ($item->exists ? (int) $item->quantity : 0) + $quantity;
                 $provisionalLineTotal = max(0, (int) $offering->price_cents) * $newQuantity;
 
@@ -61,7 +72,7 @@ class CartEngine
                     'image_id' => null,
                     'license_type_id' => $offering->license_type_id,
                     'quantity' => $newQuantity,
-                    'configuration_snapshot' => $this->snapshots->configuration($selection),
+                    'configuration_snapshot' => $configuration,
                     'shipping_address_snapshot' => $this->snapshots->shippingAddress($shippingAddress?->toArray()),
                     'price_cents' => $provisionalLineTotal,
                     'base_unit_price_cents' => (int) $offering->price_cents,
@@ -72,6 +83,7 @@ class CartEngine
                 ])->save();
             }
 
+            app(ProductAvailabilityService::class)->assertUserProductCart($user->id, $offering->asset_id);
             $this->repriceOfferingGroup($user->id, $offering);
         });
     }
@@ -87,6 +99,7 @@ class CartEngine
 
         DB::transaction(function () use ($cartItem, $quantity, $offering): void {
             $cartItem->update(['quantity' => $quantity]);
+            app(ProductAvailabilityService::class)->assertUserProductCart($cartItem->user_id, $cartItem->asset_id);
             $this->repriceOfferingGroup($cartItem->user_id, $offering);
         });
     }

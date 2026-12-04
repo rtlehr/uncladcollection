@@ -16,6 +16,8 @@ const props = defineProps<{
     groups: PublicAssetConfigurationGroup[];
     basePriceCents: number;
     currency?: string;
+    inventoryStatus?: string;
+    inventoryStatusTone?: string;
 }>();
 
 const emit = defineEmits<{
@@ -428,7 +430,7 @@ watch(
             </fieldset>
         </div>
 
-        <div class="mt-6 flex items-end justify-between border-t pt-5">
+        <div class="mt-6 flex flex-wrap items-end justify-between gap-4 border-t pt-5">
             <div>
                 <p class="text-sm text-stone-500">
                     Configured unit price
@@ -451,9 +453,10 @@ watch(
                 </p>
             </div>
 
-            <p class="text-2xl font-semibold">
-                {{ price(total) }}
-            </p>
+            <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+                <p v-if="inventoryStatus" :class="inventoryStatusTone" class="text-2xl font-semibold" role="status">{{ inventoryStatus }}</p>
+                <p class="text-2xl font-semibold">{{ price(total) }}</p>
+            </div>
         </div>
     </section>
 </template>

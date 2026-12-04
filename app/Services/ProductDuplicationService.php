@@ -32,7 +32,7 @@ class ProductDuplicationService
         try {
             $product = DB::transaction(function () use ($source, $title, $options, $copyPath, &$jobs): Asset {
                 $source = Asset::query()->lockForUpdate()->findOrFail($source->id);
-                $copy = $source->replicate(['uuid', 'slug', 'legacy_image_id', 'primary_preview_file_id', 'poster_file_id', 'presentation_images', 'metadata', 'published_at', 'downloads_count', 'favorites_count', 'purchases_count', 'views_count', 'trending_boost', 'is_featured']);
+                $copy = $source->replicate(['inventory_group_ids', 'uuid', 'slug', 'legacy_image_id', 'primary_preview_file_id', 'poster_file_id', 'presentation_images', 'metadata', 'published_at', 'downloads_count', 'favorites_count', 'purchases_count', 'views_count', 'trending_boost', 'is_featured']);
                 $copy->fill([
                     'title' => $title, 'slug' => Str::limit(Str::slug($title) ?: 'product', 210, '').'-'.Str::uuid(), 'status' => AssetStatus::Draft, 'is_active' => false,
                     'is_featured' => false, 'downloads_count' => 0, 'favorites_count' => 0,

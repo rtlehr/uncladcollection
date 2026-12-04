@@ -11,7 +11,7 @@ defineProps<{ health: AssetHealth }>();
             <div>
                 <p class="text-sm font-medium">Asset health</p>
                 <p class="mt-1 text-sm text-muted-foreground">
-                    A quick publishing-readiness check.
+                    An asset completeness and quality assessment, separate from required publishing checks.
                 </p>
             </div>
             <div class="text-right">

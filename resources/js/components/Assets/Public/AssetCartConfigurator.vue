@@ -14,13 +14,12 @@ import type {
     PublicAssetConfigurationGroup,
     PublicAssetOffering,
     PublicAssetPricingTier,
+    PublicInventory,
 } from '@/types/publicAsset';
 import AssetConfigurationSelector from './AssetConfigurationSelector.vue';
 import AssetFormatBadge from './AssetFormatBadge.vue';
 import AssetFulfillmentBadge from './AssetFulfillmentBadge.vue';
 import AssetOfferingCard from './AssetOfferingCard.vue';
-import AssetShippingAddress from './AssetShippingAddress.vue';
-import type {ShippingAddressPayload} from './AssetShippingAddress.vue';
 
 
 type DraftLine = {
@@ -42,6 +41,7 @@ type ConfigurationPayload = {
 
 const props = defineProps<{
     groups: PublicAssetConfigurationGroup[];
+    inventory?: PublicInventory;
     offerings: PublicAssetOffering[];
     assetTitle: string;
     allowQuantity: boolean;
@@ -54,8 +54,6 @@ const offeringId = ref<number | null>(props.offerings[0]?.id ?? null);
 const quantity = ref(1);
 const lines = ref<DraftLine[]>([]);
 const processing = ref(false);
-const shippingAddress = ref<ShippingAddressPayload | null>(null);
-const shippingAddressValid = ref(!props.shippingAddressRequired);
 
 const current = reactive({
     selections: {} as Record<string, unknown>,
@@ -101,6 +99,75 @@ const displayedQuantity = computed(() => {
     return 0;
 });
 
+const serverError = ref('');
+function availability(selections: Record<string, unknown>) {
+    const catalog = props.inventory;
+    if (!catalog?.tracked) return null;
+    if (!catalog.valid) return undefined;
+    return catalog.variants.find(row => row.active && catalog.groups.every(code => {
+        const raw = selections[code];
+        const value = Array.isArray(raw) && raw.length === 1 ? raw[0] : raw;
+        return typeof value === 'string' && value === (row.selections as Record<string, string>)[code];
+    }));
+}
+function inventoryMessage(drafts: { selections: Record<string, unknown>; quantity: number }[]): string {
+    if (!props.inventory?.tracked) return '';
+    const totals = new Map<NonNullable<ReturnType<typeof availability>>, number>();
+    for (const line of drafts) {
+        const variant = availability(line.selections);
+        if (!variant) return 'Selected combination unavailable. Choose another option.';
+        const total = (totals.get(variant) ?? 0) + line.quantity;
+        totals.set(variant, total);
+        if (variant.mode === 'stocked' && total > (variant.available ?? 0)) return variant.available ? `Only ${variant.available} available for this combination.` : 'Out of stock.';
+    }
+    return '';
+}
+const currentLine = computed(() => ({ selections: current.selections, quantity: props.allowQuantity ? quantity.value : 1 }));
+const currentAvailability = computed(() => availability(current.selections));
+// Count all draft lines sharing the same inventory combination, regardless of personalization.
+function quantityLimit(selections: Record<string, unknown>, excludeId?: number): number {
+    if (!props.inventory?.tracked) return 999;
+    const variant = availability(selections);
+    if (!variant) return 0;
+    if (variant.mode !== 'stocked') return 999;
+    const allocated = lines.value.reduce((sum, line) =>
+        line.id !== excludeId && availability(line.selections) === variant
+            ? sum + line.quantity : sum, 0);
+    return Math.max(0, Math.min(999, (variant.available ?? 0) - allocated));
+}
+const currentQuantityLimit = computed(() => quantityLimit(current.selections));
+function clampQuantity(value: unknown): number {
+    const n = Number(value);
+    return Math.max(0, Math.min(currentQuantityLimit.value, Number.isFinite(n) ? Math.max(1, Math.trunc(n)) : 1));
+}
+watch(currentQuantityLimit, () => { quantity.value = clampQuantity(quantity.value); }, { immediate: true });
+function updateCurrentQuantity(value: unknown): void {
+    quantity.value = clampQuantity(value);
+}
+function onQuantityInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    updateCurrentQuantity(input.value);
+    input.value = String(quantity.value);
+}
+const stockStatusTone = computed(() => {
+    const variant = currentAvailability.value;
+    if (!variant) return 'text-stone-500';
+    if (variant.mode === 'stocked' && !variant.available) return 'text-red-600 dark:text-red-400';
+    return 'text-emerald-700 dark:text-emerald-400';
+});
+
+const currentStatus = computed(() => {
+    if (!props.inventory?.tracked) return '';
+    if (!props.inventory.valid) return 'Inventory configuration unavailable.';
+    if (!current.valid || props.inventory.groups.some(code => !current.selections[code])) return 'Select product options to check availability.';
+    const variant = currentAvailability.value;
+    if (!variant) return 'Combination unavailable';
+    if (variant.mode === 'made_to_order') return 'Made to order';
+    if (variant.mode === 'stocked') return variant.available === 0 ? 'Out of stock' : `In stock (${variant.available} available)`;
+    return 'Available';
+});
+const submitInventoryError = computed(() => inventoryMessage(lines.value.length ? lines.value : [currentLine.value]));
+
 const canAddConfiguration = computed(() => {
     if (processing.value || !offering.value) {
         return false;
@@ -110,11 +177,13 @@ const canAddConfiguration = computed(() => {
         return false;
     }
 
-    return !props.allowQuantity || (quantity.value >= 1 && quantity.value <= 999);
+    return currentLine.value.quantity >= 1
+        && currentLine.value.quantity <= currentQuantityLimit.value
+        && !inventoryMessage([...lines.value, currentLine.value]);
 });
 
 const canSubmit = computed(() => {
-    if (!offering.value || processing.value || !shippingAddressValid.value) {
+    if (!offering.value || processing.value || submitInventoryError.value) {
         return false;
     }
 
@@ -123,8 +192,7 @@ const canSubmit = computed(() => {
     }
 
     return (
-        props.groups.length > 0
-        && current.valid
+        current.valid
         && (!props.allowQuantity || (quantity.value >= 1 && quantity.value <= 999))
     );
 });
@@ -290,7 +358,7 @@ function selectOffering(id: number): void {
 
     offeringId.value = id;
     lines.value = [];
-    quantity.value = 1;
+    quantity.value = clampQuantity(1);
 }
 
 function addConfiguration(): void {
@@ -306,6 +374,7 @@ function addConfiguration(): void {
     );
 
     if (existing) {
+        if (existing.quantity + lineQuantity > 999) return;
         existing.quantity += lineQuantity;
     } else {
         lines.value.push({
@@ -318,7 +387,7 @@ function addConfiguration(): void {
         });
     }
 
-    quantity.value = 1;
+    quantity.value = clampQuantity(1);
 }
 
 function changeLineQuantity(
@@ -337,19 +406,14 @@ function changeLineQuantity(
         return;
     }
 
-    line.quantity = Math.min(
-        999,
-        Math.max(1, line.quantity + difference),
-    );
+    const next = Math.max(1, line.quantity + difference);
+    // Always allow reductions, even if stock has fallen below the existing line quantity.
+    if (difference > 0 && next > quantityLimit(line.selections, line.id)) return;
+    line.quantity = next;
 }
 
 function removeLine(id: number): void {
     lines.value = lines.value.filter((line) => line.id !== id);
-}
-
-function receiveShippingAddress(payload: { address: ShippingAddressPayload; valid: boolean }): void {
-    shippingAddress.value = payload.address;
-    shippingAddressValid.value = payload.valid;
 }
 
 function submit(): void {
@@ -369,7 +433,7 @@ function submit(): void {
                     selections: {},
                 },
             ]
-            : props.groups.length > 0 && current.valid
+            : current.valid
                 ? [
                     {
                         quantity: props.allowQuantity
@@ -384,6 +448,7 @@ function submit(): void {
         return;
     }
 
+    serverError.value = '';
     processing.value = true;
 
     router.post(
@@ -391,14 +456,15 @@ function submit(): void {
         {
             asset_offering_id: offering.value.id,
             lines: submittedLines,
-            shipping_address: props.collectShippingAddress ? shippingAddress.value : null,
+
         } as any,
         {
             preserveScroll: true,
             onSuccess: () => {
                 lines.value = [];
-                quantity.value = 1;
+                quantity.value = clampQuantity(1);
             },
+            onError: (errors) => { serverError.value = Object.values(errors).join(' '); },
             onFinish: () => {
                 processing.value = false;
             },
@@ -532,6 +598,7 @@ watch(offering, (selected) => {
                         </div>
 
                         <div class="mt-5 space-y-5">
+                            
                             <AssetConfigurationSelector
                                 v-if="groups.length && offering"
                                 :key="offering.id"
@@ -540,6 +607,8 @@ watch(offering, (selected) => {
                                     offering.price_cents
                                 "
                                 :currency="offering.currency"
+                                :inventory-status="currentStatus"
+                                :inventory-status-tone="stockStatusTone"
                                 @configuration-change="
                                     receiveConfiguration
                                 "
@@ -562,6 +631,7 @@ watch(offering, (selected) => {
                                     No additional options are required.
                                     Select the quantity you need.
                                 </p>
+                                <p v-if="currentStatus" :class="stockStatusTone" class="mt-3 text-2xl font-semibold" role="status">{{ currentStatus }}</p>
                             </section>
 
                             <section
@@ -587,7 +657,7 @@ watch(offering, (selected) => {
                                                     quantity <= 1
                                                 "
                                                 aria-label="Decrease quantity"
-                                                @click="quantity--"
+                                                @click="updateCurrentQuantity(quantity - 1)"
                                             >
                                                 <Minus
                                                     class="h-4 w-4"
@@ -595,12 +665,12 @@ watch(offering, (selected) => {
                                             </button>
 
                                             <input
-                                                v-model.number="
-                                                    quantity
-                                                "
+                                                :value="quantity"
+                                                @input="onQuantityInput"
                                                 type="number"
-                                                min="1"
-                                                max="999"
+                                                :min="currentQuantityLimit === 0 ? 0 : 1"
+                                                :max="currentQuantityLimit"
+                                                :disabled="currentQuantityLimit === 0"
                                                 class="w-20 border-0 bg-transparent text-center font-semibold"
                                             />
 
@@ -608,16 +678,19 @@ watch(offering, (selected) => {
                                                 type="button"
                                                 class="h-full px-4"
                                                 :disabled="
-                                                    quantity >= 999
+                                                    quantity >= currentQuantityLimit
                                                 "
                                                 aria-label="Increase quantity"
-                                                @click="quantity++"
+                                                @click="updateCurrentQuantity(quantity + 1)"
                                             >
                                                 <Plus
                                                     class="h-4 w-4"
                                                 />
                                             </button>
                                         </div>
+                                        <p v-if="inventory?.tracked && currentAvailability?.mode === 'stocked'" class="mt-2 text-sm text-stone-500">
+                                            Maximum additional quantity: {{ currentQuantityLimit }}.
+                                        </p>
                                     </div>
 
                                     <button
@@ -639,41 +712,7 @@ watch(offering, (selected) => {
                         </div>
                     </section>
 
-                    <section v-if="collectShippingAddress">
-                        <div>
-                            <p
-                                class="flex items-center gap-3 text-sm font-semibold"
-                            >
-                                <span
-                                    class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[var(--brand-primary)] text-xs text-white"
-                                >
-                                    {{ needsConfigurationBuilder ? 3 : 2 }}
-                                </span>
-                                Shipping information
-                            </p>
-
-                            <p
-                                class="mt-2 pl-10 text-sm text-stone-500"
-                            >
-                                {{
-                                    shippingAddressRequired
-                                        ? 'A complete shipping address is required for this product.'
-                                        : 'Shipping information is optional for this product.'
-                                }}
-                            </p>
-                        </div>
-
-                        <div class="mt-5">
-                            <AssetShippingAddress
-                                :required="
-                                    shippingAddressRequired
-                                "
-                                @change="
-                                    receiveShippingAddress
-                                "
-                            />
-                        </div>
-                    </section>
+                    <p v-if="collectShippingAddress" class="text-sm text-stone-500">Shipping address will be selected in your shopping cart.</p>
 
                     <section
                         v-if="
@@ -864,6 +903,7 @@ watch(offering, (selected) => {
                                             <button
                                                 type="button"
                                                 class="h-full px-2"
+                                                :disabled="line.quantity <= 1"
                                                 aria-label="Decrease line quantity"
                                                 @click="
                                                     changeLineQuantity(
@@ -886,6 +926,7 @@ watch(offering, (selected) => {
                                             <button
                                                 type="button"
                                                 class="h-full px-2"
+                                                :disabled="line.quantity >= quantityLimit(line.selections, line.id)"
                                                 aria-label="Increase line quantity"
                                                 @click="
                                                     changeLineQuantity(
@@ -1040,16 +1081,14 @@ watch(offering, (selected) => {
                             </span>
                         </div>
 
+                        <p v-if="submitInventoryError || serverError" class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="alert">{{ serverError || submitInventoryError }}</p>
+                        <p v-else-if="inventory?.tracked && !needsConfigurationBuilder" :class="stockStatusTone" class="mt-4 text-2xl font-semibold">{{ currentStatus }}</p>
                         <div
-                            v-if="!canSubmit"
+                            v-if="!canSubmit && !submitInventoryError"
                             class="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
                         >
                             Complete all mandatory product
-                            options{{
-                                shippingAddressRequired
-                                    ? ' and shipping fields'
-                                    : ''
-                            }}
+                            options
                             to enable Add to Cart.
                         </div>
 
